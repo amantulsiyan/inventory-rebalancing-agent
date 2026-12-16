@@ -42,7 +42,12 @@ Open http://localhost:5173. Vite forwards `/api` requests to port 8000.
 - The layout works down to phone width, and everything can be used from the keyboard.
 
 ### Telegram bot
-The same engine and AI summary are available in Telegram: **[@inventory_rebalancing_agent_bot](https://t.me/inventory_rebalancing_agent_bot)**.
+The same engine and AI summary are available in Telegram.
+
+- **Bot name:** Inventory Rebalancing Agent
+- **Username:** [@inventory_rebalancing_agent_bot](https://t.me/inventory_rebalancing_agent_bot)
+
+Open the link (or search for the username in Telegram) and send `/start`.
 Set `TELEGRAM_BOT_TOKEN` in `backend/.env` (create a bot with @BotFather), then from `backend/`:
 ```powershell
 python bot.py
