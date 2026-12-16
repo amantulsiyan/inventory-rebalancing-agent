@@ -222,6 +222,7 @@ function Insight({ transfers, shortages }) {
   const [pick, setPick] = useState(0);
   const t = transfers?.transfers || [];
   if (!transfers) return <div className="card span-4 insight"><p>Loading…</p></div>;
+  if (transfers.error) return <div className="card span-4 insight"><p>Couldn't load transfers: {transfers.error}</p></div>;
   if (!t.length) {
     return (
       <div className="card span-4 insight">

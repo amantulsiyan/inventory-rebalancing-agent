@@ -49,8 +49,19 @@ def _date(d: str) -> pd.Timestamp:
     return ts
 
 
-@lru_cache(maxsize=256)
+# The web app asks for flags, transfers and the previous day's flags at once. Without the lock, each
+# request would miss the cache and work out the same date in parallel, which on Render's small free
+# CPU turned a 2.5 s calculation into 15 s. With it, the first request computes and the rest reuse it.
+_ANALYSE_LOCK = threading.Lock()
+
+
 def _analyse(d: str):
+    with _ANALYSE_LOCK:
+        return _analyse_cached(d)
+
+
+@lru_cache(maxsize=256)
+def _analyse_cached(d: str):
     s = snapshot(CD, d)
     pairs = compute_pairs(s)
     day = flags_for(s)

@@ -63,7 +63,7 @@ export default function App() {
     let live = true;
     setError(null); setDay(null); setTransfers(null); setPrev(null);
     api.flags(date).then((d) => live && setDay(d)).catch((e) => live && setError(e.message));
-    api.transfers(date).then((t) => live && setTransfers(t)).catch(() => {});
+    api.transfers(date).then((t) => live && setTransfers(t)).catch((e) => live && setTransfers({ error: e.message }));
     if (date > meta.min_date) api.flags(prevDay(date)).then((p) => live && setPrev(p)).catch(() => {});
     return () => { live = false; };
   }, [date, meta]);

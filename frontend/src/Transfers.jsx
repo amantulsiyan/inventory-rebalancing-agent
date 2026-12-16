@@ -4,6 +4,7 @@ import { transfersReport } from "./report.js";
 
 export default function Transfers({ date, data }) {
   if (!data) return <div className="card"><div className="skeleton" /><div className="skeleton" style={{ width: "60%" }} /></div>;
+  if (data.error) return <div className="error">Couldn't load transfers: {data.error}</div>;
   const t = data.transfers;
   const units = t.reduce((s, x) => s + x.quantity, 0);
   return (
