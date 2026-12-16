@@ -78,6 +78,13 @@ def get_flags(
     return {**day, "flags": fl}
 
 
+@app.get("/api/pairs")
+def get_pairs(date: str = Query(..., description="Analysis date, YYYY-MM-DD")):
+    """Every depot-SKU pair evaluated on the date, including OK ones (status "OK", severity null)."""
+    _, _, pairs = _analyse(_date(date).strftime("%Y-%m-%d"))
+    return {"date": _date(date).strftime("%Y-%m-%d"), "pairs": json.loads(pairs.to_json(orient="records"))}
+
+
 @app.get("/api/summary")
 def get_summary(date: str = Query(...), refresh: bool = False):
     """Plain-English planner summary from the Gemini agent (cached per date; template fallback)."""

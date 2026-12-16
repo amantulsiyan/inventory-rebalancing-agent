@@ -47,3 +47,11 @@ def test_summary_text_cleanup():
     text, leaked = clean_text("PO000135 is 4 days overdue (days_until_due: -4). See impact_inr.", brief)
     assert "days_until_due" not in text
     assert leaked == ["impact_inr"]
+
+
+def test_all_pairs_endpoint():
+    from fastapi.testclient import TestClient
+    from main import app
+    r = TestClient(app).get("/api/pairs", params={"date": "2026-11-30"}).json()
+    assert len(r["pairs"]) == 160
+    assert sum(p["status"] == "OK" for p in r["pairs"]) == 150

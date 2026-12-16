@@ -11,6 +11,7 @@ async function get(path, params = {}) {
 export const api = {
   meta: () => get("meta"),
   flags: (date) => get("flags", { date }),
+  pairs: (date) => get("pairs", { date }),
   summary: (date, refresh = false) => get("summary", { date, refresh }),
   transfers: (date) => get("transfers", { date }),
   pair: (date, depot_id, sku_id) => get("pair", { date, depot_id, sku_id }),

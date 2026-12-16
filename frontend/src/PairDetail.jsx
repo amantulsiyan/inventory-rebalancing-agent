@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Close } from "./icons.jsx";
-import { inr, num, STATUS_LABEL } from "./format.js";
+import { inr, num, sevLabel, STATUS_LABEL } from "./format.js";
 
 // Hatched demand bars (red where demand went unmet) + stock line, with a y-axis.
 function Chart({ hist }) {
@@ -67,7 +67,7 @@ export default function PairDetail({ date, flag, onClose }) {
       <aside className="drawer" role="dialog" aria-modal="true" aria-label={`${flag.sku_name} at ${flag.city}`}>
         <div className="card-head">
           <div>
-            <span className={`sev ${flag.severity}`}>{flag.severity[0] + flag.severity.slice(1).toLowerCase()} · {STATUS_LABEL[flag.status]}</span>
+            <span className={`sev ${flag.severity || "OK"}`}>{flag.severity ? `${sevLabel(flag.severity)} · ${STATUS_LABEL[flag.status]}` : "Healthy"}</span>
             <h3 style={{ marginTop: 12 }}>{flag.sku_name}</h3>
             <div className="muted small" style={{ marginTop: 4 }}>{flag.city} ({flag.depot_id}) · {flag.category}</div>
           </div>
@@ -90,7 +90,9 @@ export default function PairDetail({ date, flag, onClose }) {
           </div>
         )}
 
-        <ul className="reasons">{flag.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
+        <ul className="reasons">
+          {flag.reasons.length ? flag.reasons.map((r, i) => <li key={i}>{r}</li>) : <li>No problem: stock covers the protection window and is within normal levels.</li>}
+        </ul>
 
         <div className="card" style={{ marginTop: 16, padding: 18 }}>
           <div className="card-head" style={{ marginBottom: 8 }}>
