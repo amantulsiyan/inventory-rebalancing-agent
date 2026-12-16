@@ -27,8 +27,13 @@ function header(title, date, landscape) {
     stack: [
       {
         columns: [
-          { width: "auto", stack: [{ canvas: [{ type: "rect", x: 0, y: 2, w: 14, h: 14, r: 4, color: BRAND }] }] },
-          { width: "*", margin: [8, 0, 0, 0], text: [{ text: "stockpulse", bold: true, fontSize: 12 }, { text: `   ${title}`, color: MUTED, fontSize: 10 }] },
+          { width: "auto", stack: [{ canvas: [ // the app's mark: dark tile, three bars, marker over the tallest
+            { type: "rect", x: 0, y: 1, w: 16, h: 16, r: 5, color: INK },
+            { type: "rect", x: 4, y: 9, w: 2, h: 4, r: 1, color: "#8a8b8d" },
+            { type: "rect", x: 7, y: 6.5, w: 2, h: 6.5, r: 1, color: "#ffffff" },
+            { type: "rect", x: 10, y: 10, w: 2, h: 3, r: 1, color: "#8a8b8d" },
+            { type: "rect", x: 6.2, y: 4, w: 3.6, h: 1.2, r: 0.6, color: BRAND }] }] },
+          { width: "*", margin: [8, 0, 0, 0], text: [{ text: "stock", bold: true, fontSize: 12 }, { text: "pulse", fontSize: 12, color: "#55585f" }, { text: `   ${title}`, color: MUTED, fontSize: 10 }] },
           { width: "auto", alignment: "right", fontSize: 9, color: MUTED, text: [`Analysis date: `, { text: longDate(date), color: INK, bold: true }] },
         ],
       },

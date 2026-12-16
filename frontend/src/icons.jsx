@@ -20,9 +20,18 @@ export const Bulb = () => (
 );
 export const Up = () => (<svg viewBox="0 0 10 10" fill="currentColor"><path d="M5 1l4 7H1z" /></svg>);
 export const Down = () => (<svg viewBox="0 0 10 10" fill="currentColor"><path d="M5 9L1 2h8z" /></svg>);
-export const Box = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round"><path d="M4 8l8-4 8 4v8l-8 4-8-4z" /><path d="M4 8l8 4 8-4M12 12v8" /></svg>
-);
 export const Download = () => (
   <svg viewBox="0 0 24 24" {...s}><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" /></svg>
+);
+
+// Brand mark: the depot chart in miniature (three rounded bars, the tallest capped by its marker)
+export const Mark = () => (
+  <svg viewBox="0 0 32 32" aria-hidden="true">
+    <defs><linearGradient id="mark-g" x1="0" x2="1"><stop offset="0" stopColor="#4f8bff" /><stop offset="1" stopColor="#f07a1a" /></linearGradient></defs>
+    <rect width="32" height="32" rx="10" fill="#111214" />
+    <rect x="8" y="16" width="4" height="8" rx="2" fill="#fff" opacity=".45" />
+    <rect x="14" y="11" width="4" height="13" rx="2" fill="#fff" />
+    <rect x="20" y="18" width="4" height="6" rx="2" fill="#fff" opacity=".45" />
+    <rect x="12.5" y="7" width="7" height="2.4" rx="1.2" fill="url(#mark-g)" />
+  </svg>
 );

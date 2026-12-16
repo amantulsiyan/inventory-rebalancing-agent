@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import { Box, Calendar } from "./icons.jsx";
+import { Calendar, Mark } from "./icons.jsx";
 import Overview from "./Overview.jsx";
 import Transfers from "./Transfers.jsx";
 import DataQuality from "./DataQuality.jsx";
@@ -71,10 +71,11 @@ export default function App() {
   return (
     <div className="shell">
       <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark"><Box /></span>
-          stockpulse
-        </div>
+        <a className="brand" href="?tab=overview" aria-label="stockpulse, go to Overview"
+           onClick={(e) => { e.preventDefault(); setTab("Overview"); }}>
+          <Mark />
+          <span className="wordmark">stock<span>pulse</span><i className="live" aria-hidden="true" /></span>
+        </a>
         <nav className="nav">
           {TABS.map((t) => (
             <button key={t} className={t === tab ? "active" : ""} aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>{t}</button>
