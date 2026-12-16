@@ -150,8 +150,8 @@ button, input, select { font: inherit; color: inherit; }
 .insight .big { font-size: 56px; color: #fff; margin-bottom: 18px; }
 .insight h4 { margin: 0 0 8px; font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
 .insight p { margin: 0; font-size: 13.5px; opacity: .88; line-height: 1.5; }
-.insight .prog { display: flex; gap: 6px; margin-top: 18px; }
-.insight .prog button { flex: 1; height: 15px; padding: 6px 0; border: 0; background: none; cursor: pointer; }
+.insight .prog { display: flex; gap: 6px; margin-top: 8px; }
+.insight .prog button { flex: 1; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
 .insight .prog button::before { content: ""; display: block; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .35); }
 .insight .prog button:hover::before { background: rgba(255, 255, 255, .6); }
 .insight .prog button.on::before { background: #fff; }
@@ -240,3 +240,27 @@ tbody tr.ok-row td { color: var(--muted); }
   .card-head { flex-wrap: wrap; }
 }
 .legend span { white-space: nowrap; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* pair chart hover read-out */
+.chart-wrap { position: relative; }
+.chart-wrap .chart { cursor: crosshair; touch-action: pan-y; }
+.chart-wrap .chart:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+.pt-tip { position: absolute; top: 4px; z-index: 3; pointer-events: none; background: #fff; border: 1px solid #e7e7e9;
+  border-radius: 10px; box-shadow: 0 6px 20px rgba(17,18,20,.12); padding: 9px 11px; font-size: 12px; line-height: 1.55;
+  white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pt-tip .pt-date { font-weight: 600; margin-bottom: 2px; }
+.pt-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+.pt-tip .warn { color: #b91c1c; }
+.insight .prog button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 4px; }
+.link-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 3px; }
+.pill:has(input[type=date]:focus-visible) { outline: 2px solid var(--blue-2); outline-offset: 2px; }
+.search:focus-visible, .select:focus-visible { outline: 2px solid var(--blue-3); outline-offset: 1px; }
+/* phones: the chart is too small to float a read-out over, so it becomes a strip under the chart */
+@media (max-width: 640px) {
+  .pt-tip { position: static; left: auto !important; top: auto !important; bottom: auto !important; margin-top: 10px;
+    box-shadow: none; background: var(--frame); border-color: var(--line); white-space: normal; display: flex; flex-wrap: wrap; gap: 2px 14px; }
+  .pt-tip .pt-date { flex-basis: 100%; }
+}
+@media (max-width: 560px) { .filters { width: 100%; } .search { flex: 1 1 100%; min-width: 0; } }

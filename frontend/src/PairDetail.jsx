@@ -1,46 +1,98 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Close } from "./icons.jsx";
 import { days, inr, niceDate, niceReason, num, sevLabel, STATUS_LABEL } from "./format.js";
 
 // Hatched demand bars (red where demand went unmet) + stock line, with a y-axis.
+// Hover (or tap, or arrow keys when focused) shows that day's numbers.
 function Chart({ hist }) {
+  const [hi, setHi] = useState(null);
+  const svgRef = useRef(null);
+  const tipRef = useRef(null);
+  const [tipLeft, setTipLeft] = useState(0);
   const W = 520, H = 220, L = 36, R = 8, T = 12, B = 26;
   const max = Math.max(1, ...hist.map((h) => Math.max(h.closing_stock, h.units_demanded)));
   const step = Math.pow(10, Math.floor(Math.log10(max)));
   const top = Math.ceil(max / step) * step;
-  const x = (i) => L + ((i + 0.5) * (W - L - R)) / hist.length;
+  const cw = (W - L - R) / hist.length;
+  const x = (i) => L + (i + 0.5) * cw;
   const y = (v) => T + (1 - v / top) * (H - T - B);
-  const bw = Math.max(3, ((W - L - R) / hist.length) * 0.62);
+  const bw = Math.max(3, cw * 0.62);
   const line = hist.map((h, i) => `${i ? "L" : "M"}${x(i)},${y(h.closing_stock)}`).join(" ");
   const ticks = [0, top / 2, top];
+  const pick = (e) => {
+    const r = svgRef.current.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * W;
+    setHi(Math.min(hist.length - 1, Math.max(0, Math.floor((px - L) / cw))));
+  };
+  const key = (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const d = e.key === "ArrowRight" ? 1 : -1;
+      setHi((i) => Math.min(hist.length - 1, Math.max(0, i == null ? (d > 0 ? 0 : hist.length - 1) : i + d)));
+    }
+  };
+  const h = hi != null ? hist[hi] : null;
+  // Put the read-out beside the day on whichever side it fits; clamp inside the card on narrow screens.
+  useLayoutEffect(() => {
+    if (hi == null || !tipRef.current || !svgRef.current) return;
+    const ww = svgRef.current.getBoundingClientRect().width, tw = tipRef.current.offsetWidth;
+    const px = (x(hi) / W) * ww, gap = 12;
+    const left = hi < hist.length / 2
+      ? (px + gap + tw <= ww ? px + gap : px - gap - tw)
+      : (px - gap - tw >= 0 ? px - gap - tw : px + gap);
+    setTipLeft(Math.max(0, Math.min(ww - tw, left)));
+  }, [hi, hist.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const unmet = h ? h.units_demanded - h.units_sold : 0;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Stock and demand, last 28 days">
-      <defs>
-        <pattern id="hb" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="2.4" height="5" fill="#1f5cf0" />
-        </pattern>
-        <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#1f5cf0" stopOpacity=".18" /><stop offset="1" stopColor="#1f5cf0" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {ticks.map((t) => (
-        <g key={t}>
-          <line className="grid-l" x1={L} x2={W - R} y1={y(t)} y2={y(t)} />
-          <text className="axis" x={L - 6} y={y(t) + 3} textAnchor="end">{t.toLocaleString("en-IN")}</text>
-        </g>
-      ))}
-      {hist.map((h, i) => (
-        <rect key={i} x={x(i) - bw / 2} y={y(h.units_demanded)} width={bw} height={H - B - y(h.units_demanded)}
-              rx="1.5" fill={h.units_sold < h.units_demanded ? "#dc2626" : "url(#hb)"} opacity={h.units_sold < h.units_demanded ? 0.85 : 0.55}>
-          <title>{`${h.date}: demand ${h.units_demanded}, sold ${h.units_sold}, closing ${h.closing_stock}`}</title>
-        </rect>
-      ))}
-      <path d={`${line} L${x(hist.length - 1)},${H - B} L${x(0)},${H - B} Z`} fill="url(#area)" />
-      <path d={line} fill="none" stroke="#111214" strokeWidth="2" strokeLinejoin="round" />
-      <text className="axis" x={L} y={H - 8}>{hist[0]?.date}</text>
-      <text className="axis" x={W - R} y={H - 8} textAnchor="end">{hist.at(-1)?.date}</text>
-    </svg>
+    <div className="chart-wrap">
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="chart" role="img" tabIndex={0}
+           aria-label={`Stock and demand, last ${hist.length} days. Use the arrow keys to read each day.`}
+           onMouseMove={pick} onPointerDown={pick} onMouseLeave={() => setHi(null)} onKeyDown={key} onBlur={() => setHi(null)}>
+        <defs>
+          <pattern id="hb" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="2.4" height="5" fill="#1f5cf0" />
+          </pattern>
+          <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#1f5cf0" stopOpacity=".18" /><stop offset="1" stopColor="#1f5cf0" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line className="grid-l" x1={L} x2={W - R} y1={y(t)} y2={y(t)} />
+            <text className="axis" x={L - 6} y={y(t) + 3} textAnchor="end">{t.toLocaleString("en-IN")}</text>
+          </g>
+        ))}
+        {hi != null && <rect x={L + hi * cw} y={T} width={cw} height={H - T - B} fill="#111214" opacity=".05" />}
+        {hist.map((d, i) => (
+          <rect key={i} x={x(i) - bw / 2} y={y(d.units_demanded)} width={bw} height={H - B - y(d.units_demanded)}
+                rx="1.5" fill={d.units_sold < d.units_demanded ? "#dc2626" : "url(#hb)"}
+                opacity={(d.units_sold < d.units_demanded ? 0.85 : 0.55) * (hi == null || hi === i ? 1 : 0.6)} />
+        ))}
+        <path d={`${line} L${x(hist.length - 1)},${H - B} L${x(0)},${H - B} Z`} fill="url(#area)" />
+        <path d={line} fill="none" stroke="#111214" strokeWidth="2" strokeLinejoin="round" />
+        {h && <>
+          <line x1={x(hi)} x2={x(hi)} y1={T} y2={H - B} stroke="#111214" strokeDasharray="3 3" opacity=".45" />
+          <circle cx={x(hi)} cy={y(h.closing_stock)} r="4.5" fill="#fff" stroke="#111214" strokeWidth="2" />
+        </>}
+        <text className="axis" x={L} y={H - 8}>{hist.length > 0 && niceDate(hist[0].date)}</text>
+        <text className="axis" x={W - R} y={H - 8} textAnchor="end">{hist.length > 0 && niceDate(hist.at(-1).date)}</text>
+      </svg>
+      {h && (
+        <div ref={tipRef} className="pt-tip" role="status" style={{
+          left: tipLeft,
+          // keep clear of the highlighted point: sit low when the stock line is high, and vice versa
+          ...(y(Math.max(h.closing_stock, h.units_demanded)) < (H - B) / 2 ? { bottom: 30, top: "auto" } : {}),
+        }}>
+          <div className="pt-date">{niceDate(h.date)}</div>
+          <div><i style={{ background: "#111214" }} />Closing stock <b>{num(h.closing_stock)}</b></div>
+          <div><i style={{ background: "#1f5cf0" }} />Demand <b>{num(h.units_demanded)}</b></div>
+          <div><i style={{ background: "#7c8597" }} />Sold <b>{num(h.units_sold)}</b></div>
+          {unmet > 0 && <div className="warn"><i style={{ background: "#dc2626" }} />Unmet <b>{num(unmet)}</b></div>}
+          <div className="muted"><i style={{ background: "transparent" }} />Opening {num(h.opening_stock)} · received {num(h.units_received)}</div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -97,7 +149,7 @@ export default function PairDetail({ date, flag, onClose }) {
 
         <div className="card" style={{ marginTop: 16, padding: 18 }}>
           <div className="card-head" style={{ marginBottom: 8 }}>
-            <h2 className="card-title" style={{ fontSize: 16 }}>Last 28 days</h2>
+            <h2 className="card-title" style={{ fontSize: 16 }}>{d && d.history.length < 28 ? `Last ${d.history.length} day${d.history.length === 1 ? "" : "s"}` : "Last 28 days"}</h2>
             <div className="legend">
               <span><i style={{ background: "#111214", height: 3 }} />Stock</span>
               <span><i style={{ background: "#1f5cf0", opacity: .55 }} />Demand</span>

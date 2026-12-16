@@ -34,18 +34,36 @@ Open http://localhost:5173. Vite forwards `/api` requests to port 8000.
 
 ### Using the app
 - **Overview:** a depot chart (click a column to filter the flags table to that depot), shortage exposure with lost sales, excess capital and value recoverable by transfers, open flags by severity, unmet demand by category, and the top transfer. Below that are the flags table and the AI summary.
-- **Flags table:** filter by status, severity, depot or text, and sort any column. Click a row (or press Enter on it) to open a detail panel with the key numbers, the next PO, the reasons and a 28-day stock and demand chart. **Show all pairs** adds the 150 healthy pairs, greyed out, so you can see nothing is hidden.
+- **Flags table:** filter by status, severity, depot or text, and sort any column. Click a row (or press Enter on it) to open a detail panel with the key numbers, the next PO, the reasons and a 28-day stock and demand chart. Hover over the chart (tap on a phone, or focus it and use the arrow keys) to read any day's closing stock, demand, units sold, unmet demand, opening stock and receipts. **Show all pairs** adds the 150 healthy pairs, greyed out, so you can see nothing is hidden.
 - **PDF export:** "Download PDF" on the flags table saves the table exactly as shown (filters, sort, all pairs or flagged only) as a landscape A4 report: counts strip, colour-coded severities, the reason for each flag, the header row repeated on every page, and page numbers. "Download PDF" on the AI summary saves it with its headings and bullets, plus its source (Gemini model or template) and the number-check result. Files are named `inventory-flags_<date>.pdf` and `ai-summary_<date>.pdf`. The PDFs are built in the browser (pdfmake), which loads only when you click Download.
 - **Transfers** and **Data quality** tabs show the transfer plan and every data issue with its handling.
 - The tab and date are kept in the address (e.g. `?tab=transfers&date=2026-11-30`), so refresh, the back button and shared links keep the view.
 - Banners explain dates the engine can't fully judge: the first days of June (overstock checks paused, see section 2) and depot-days with no data (Indore on 21–22 Sep).
 - The layout works down to phone width, and everything can be used from the keyboard.
 
+### Telegram bot
+The same engine and AI summary are available in Telegram: **[@inventory_rebalancing_agent_bot](https://t.me/inventory_rebalancing_agent_bot)**.
+Set `TELEGRAM_BOT_TOKEN` in `backend/.env` (create a bot with @BotFather), then from `backend/`:
+```powershell
+python bot.py
+```
+It uses long polling, so it needs no public URL, and it only answers while this process runs. Commands (the date is optional and defaults to the last day in the data, 30 Nov 2026):
+
+| Command | Reply |
+|---|---|
+| `/summary [date]` | The AI summary, the same text as the app |
+| `/flags [date] [filters]` | Flagged pairs. Filters: `stockout`, `risk`, `overstock`, a severity (`critical`…`low`), a depot (`D01` or `Mumbai`) or a SKU (`S004`), combinable |
+| `/transfers [date]` | Recommended transfers with cost and value protected |
+| `/pair <depot> <sku> [date]` | One pair's metrics, reasons and last 7 days, e.g. `/pair D01 S004` |
+| `/depots`, `/skus`, `/dates`, `/help` | Reference lists and help |
+
+Bad input (unknown filter, date outside the data, missing arguments) gets a short explanation instead of an error.
+
 **Without a Gemini key** the app still works. The summary panel shows a template summary built by the engine and says the LLM was not available.
 
 **Tests and scripts** (run from `backend/`):
 ```powershell
-python -m pytest -q                    # 32 tests: cleaning, flags, no-future-data check, transfers, API, summary text and fallback
+python -m pytest -q                    # 67 tests: cleaning, flags, no-future-data check, transfers, API, summary text and fallback, Telegram bot
 python scripts/dq_report.py            # writes output/dq_report.json
 python scripts/backtest.py             # backtests the risk flag at three service levels (~1 min)
 python scripts/export_example.py 2026-11-30 --refresh   # regenerates examples/
@@ -204,6 +222,7 @@ Files in [`examples/`](examples/): `2026-11-30_flags.json`, `_transfers.json`, `
 ```
 backend/
   main.py              FastAPI app
+  bot.py               Telegram bot (long polling, same engine)
   config.py            all thresholds
   engine/              load, clean, snapshot (as-of filter), flags, rebalance
   agent/               Gemini agent, prompts, number check
