@@ -2,6 +2,13 @@
 
 For any day between 1 Jun and 30 Nov 2026, this app checks 8 depots × 20 SKUs. It flags stockouts, stockout risks and overstock, each with a severity and the numbers behind it. Gemini then writes a plain-English summary for planners, and the app suggests stock transfers between depots.
 
+**Live:**
+- **App:** https://inventory-agent-app.onrender.com
+- **API:** https://inventory-agent-api.onrender.com ([reference](https://inventory-agent-api.onrender.com/docs))
+- **Telegram bot:** [@inventory_rebalancing_agent_bot](https://t.me/inventory_rebalancing_agent_bot)
+
+Hosted on Render's free plan: after about 15 minutes idle, the first request takes up to a minute while the API wakes up.
+
 **Stack:** Python 3.11 · FastAPI · pandas · Google Gemini (`gemini-2.5-flash`, free tier) · React (Vite)
 
 ![30 Nov 2026](examples/2026-11-30_screenshot.jpg)
@@ -85,6 +92,8 @@ python scripts/export_example.py 2026-11-30 --refresh   # regenerates examples/
 ```
 
 ### API
+Live at https://inventory-agent-api.onrender.com. The root address shows a welcome page; `/docs` has the full reference.
+
 | Endpoint | Returns |
 |---|---|
 | `GET /api/flags?date=YYYY-MM-DD[&status=&severity=&depot_id=&sku_id=]` | Flagged depot-SKUs, sorted by severity then ₹ impact. Also counts, depot utilisation, depots with no data that day (`depots_missing_data`) and pairs with too little history (`pairs_low_history`). |
