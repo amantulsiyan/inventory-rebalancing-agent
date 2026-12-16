@@ -2,7 +2,7 @@
 
 # --- Demand estimation ---
 DEMAND_WINDOW_DAYS = 28        # rolling window for the demand rate (4 full weeks, so weekdays are balanced)
-DEMAND_MIN_DAYS = 7            # need at least one week of history before flagging risk
+DEMAND_MIN_DAYS = 7            # below this many days of history: no overstock checks, risk marked low confidence
 USE_WEEKDAY_PROFILE = True     # Sat/Sun demand is ~30% above weekdays in this data
 
 # --- Replenishment ---
