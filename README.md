@@ -1,17 +1,116 @@
-# Inventory Rebalancing Agent
+# stockpulse: Inventory Rebalancing Agent
 
-For any day between 1 Jun and 30 Nov 2026, this app checks 8 depots × 20 SKUs. It flags stockouts, stockout risks and overstock, each with a severity and the numbers behind it. Gemini then writes a plain-English summary for planners, and the app suggests stock transfers between depots.
+An AI agent that checks a distributor's 8 depots × 20 products every day. It flags stockouts, stockout risks and overstock with the numbers behind each one, has Gemini explain the day to planners in plain English, and suggests depot-to-depot transfers to fix the problems.
 
-**Live:**
-- **App:** https://inventory-agent-app.onrender.com
-- **API:** https://inventory-agent-api.onrender.com ([reference](https://inventory-agent-api.onrender.com/docs))
-- **Telegram bot:** [@inventory_rebalancing_agent_bot](https://t.me/inventory_rebalancing_agent_bot)
+| | |
+|---|---|
+| **Live app** | https://inventory-agent-app.onrender.com |
+| **API** | https://inventory-agent-api.onrender.com ([interactive docs](https://inventory-agent-api.onrender.com/docs)) |
+| **Telegram bot** | [@inventory_rebalancing_agent_bot](https://t.me/inventory_rebalancing_agent_bot) |
+| **Demo video** | _Coming soon: link to be added_ |
 
-Hosted on Render's free plan: after about 15 minutes idle, the first request takes up to a minute while the API wakes up.
+> Hosted on Render's free plan. After about 15 minutes idle, the first request takes up to a minute while the API wakes up.
 
-**Stack:** Python 3.11 · FastAPI · pandas · Google Gemini (`gemini-2.5-flash`, free tier) · React (Vite)
+**Stack:** Python 3.11 · FastAPI · pandas · Google Gemini (`gemini-2.5-flash`, free tier) · React (Vite) · Telegram Bot API · Render
 
-![30 Nov 2026](examples/2026-11-30_screenshot.jpg)
+### Screenshots (30 Nov 2026)
+
+**Overview:** depot chart, ₹ exposure, flagged depot-SKUs table and the Gemini summary with its number check.
+![Overview tab](docs/screenshots/overview.png)
+
+**Transfers:** the rebalancing plan, with quantity in whole cases, lead time, cost, value protected and the reason for each move.
+![Transfers tab](docs/screenshots/transfers.png)
+
+**Data quality:** every issue found in the source files and how it was handled.
+![Data quality tab](docs/screenshots/data-quality.png)
+
+---
+
+## The problem
+
+A consumer-goods distributor supplies shops from 8 depots in western and central India, and every depot carries the same 20 SKUs. On any given day some depots run out of products customers want (**stockout**: lost sales and customers) while others hold far more than they can sell (**overstock**: locked-up cash and storage, and expiry for perishables). Planners find these problems late, by going through spreadsheets by hand.
+
+The brief ([PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md)) asks for an app that, **for any chosen date treated as "today"**:
+1. detects depot-SKU pairs that are stocked out, at risk of a stockout, or overstocked;
+2. gives each one a status, a severity and the numbers behind it;
+3. summarises the day for a planner using a free-tier Gemini model;
+4. (stretch goal) recommends stock transfers between depots, taking transfer cost and lead time into account.
+
+The hard constraint is **no future information**. On a past date, the app may only use what a planner would have known that evening. For example, it can't use the real arrival date of an order that is still in transit.
+
+## What the data shows
+
+Five CSVs cover 1 Jun – 30 Nov 2026 (183 days):
+
+| File | Rows | Contents |
+|---|---|---|
+| `daily_inventory.csv` | 29,255 | Opening stock, receipts, demand, units sold and closing stock per date × depot × SKU |
+| `purchase_orders.csv` | 2,318 | Order date, expected arrival, actual arrival (blank if not arrived), quantity |
+| `depots.csv` | 8 | City, region, storage capacity, replenishment lead time (2–4 days) |
+| `skus.csv` | 20 | Name, category, unit cost, shelf life (120–730 days), case size |
+| `depot_transfers.csv` | 56 | Distance, ₹ cost per unit and lead time for every depot pair |
+
+What stood out:
+- **Demand is mostly met, and the gaps are concentrated.** Across 790k units demanded, about 2.4k went unmet, in only 66 depot-SKU-days. A good detector has to catch a few sharp problems without flooding planners with alerts.
+- **Sales hide demand.** When stock runs out, `units_sold` drops while `units_demanded` doesn't, so the engine forecasts from demand rather than sales.
+- **Demand is weekly and rising.** Weekend demand is about 30% above weekdays, and average daily demand grew from about 25 to 29 units between June and November.
+- **Late POs cause most stockouts, more than demand spikes do.** On 30 Nov, Mumbai's sunflower oil PO was 22 days overdue. Meanwhile Pune, one day away by road, held excess of exactly the products Mumbai and Nashik were short of. That makes rebalancing worth doing.
+- **The data is messy on purpose:** duplicate rows, blank closing stock, two missing days for Indore, overdue and never-arrived POs, demand spikes. Details in [section 4](#4-data-quality-issues-and-how-i-handled-them).
+
+## How it's solved
+
+```
+data/*.csv ─► clean ─► as-of-date snapshot ─► flag engine ─► rebalancer
+                        (no future data)      (pandas, tested)      │
+                                                    │               │
+                                                    ▼               ▼
+                                        Gemini agent (read-only tools, number check)
+                                                    │
+                       ┌────────────────────────────┼─────────────────────────┐
+                 FastAPI /api/*             React app (stockpulse)       Telegram bot
+```
+
+1. **Cleaning** ([`engine/clean.py`](backend/engine/clean.py)) fixes or reports each data-quality issue.
+2. **As-of snapshot** ([`engine/snapshot.py`](backend/engine/snapshot.py)) cuts every input to what was known at the end of the chosen date. A test checks that results are identical whether or not the future data exists.
+3. **Flag engine** ([`engine/flags.py`](backend/engine/flags.py)) projects stock forward using the demand forecast, lead times and POs in transit. It assigns STOCKOUT, STOCKOUT RISK or OVERSTOCK with a severity and a ₹ impact.
+4. **Rebalancer** ([`engine/rebalance.py`](backend/engine/rebalance.py)) matches short depots with depots that have spare stock of the same SKU. A transfer must arrive in time, cost little relative to the product, and move whole cases.
+5. **Gemini agent** ([`agent/`](backend/agent/)) gets a JSON briefing and read-only tools, and writes the summary. Every number in its text is checked against the data, and a template summary takes over if the LLM is unavailable.
+6. **Three front ends** share one engine: the React dashboard, the REST API and a Telegram bot.
+
+## Glossary of technical terms
+
+| Term | Meaning here |
+|---|---|
+| **Depot-SKU pair** | One product at one depot, the unit that gets flagged (8 × 20 = 160 pairs) |
+| **SKU** | Stock-keeping unit: one distinct product, e.g. Sunflower Oil 1L |
+| **Stockout** | Closing stock is 0, or units sold < units demanded, so demand went unmet |
+| **Stockout risk** | Projected stock falls below safety stock within the protection window |
+| **Overstock** | Stock well above what the depot needs: too many days of cover for the shelf life, or above 1.5 × the order-up-to level |
+| **As-of date / point-in-time** | The chosen "today". Only data known by its end is used, so there's no look-ahead bias |
+| **Look-ahead bias** | Using information that wasn't available yet, e.g. a PO's real arrival date |
+| **PO (purchase order)** | A replenishment order from the supplier, with expected and actual arrival dates |
+| **In transit** | Ordered but not yet arrived. Counted on its *expected* date until it's more than 7 days overdue |
+| **Replenishment lead time (L)** | Days from ordering to arrival for a depot (2–4) |
+| **Delay buffer** | 2 extra days, the 95th percentile of PO lateness |
+| **Protection window (W)** | L + delay buffer: the soonest a new order can reliably arrive, so only a transfer can help inside it |
+| **Demand rate** | 28-day mean of units demanded, adjusted with a day-of-week profile |
+| **σ (sigma)** | Standard deviation of daily demand |
+| **Service level / z** | Target chance of not running out. 95% gives z = 1.65 |
+| **Safety stock** | z · σ · √W: a buffer against demand swings during the protection window |
+| **Days of cover** | Stock on hand ÷ daily demand rate |
+| **Review period** | 12 days, the typical gap between reorders |
+| **Order-up-to level** | Demand × (L + review period) + safety stock: what a depot should hold after reordering |
+| **Severity** | CRITICAL / HIGH / MEDIUM / LOW, ranked within each level by ₹ impact |
+| **₹ impact** | Unit cost × units short or in excess |
+| **Rebalancing / transfer** | Moving stock from a depot with excess to one that is short |
+| **Donor / receiver** | The depot sending stock / the depot receiving it |
+| **Case size** | Units per case. Transfers are rounded to whole cases |
+| **Backtest** | Re-running the risk rule on past dates to see how many real stockouts it warned about in advance |
+| **Function calling (tools)** | Gemini calling Python functions, e.g. `get_recent_trend`, to fetch extra data |
+| **Number check** | Every number in the AI summary must appear in the data the model was given. Any that don't are shown as unverified |
+| **Template fallback** | A summary built by the engine without an LLM, used when Gemini is unavailable |
+| **Webhook / long polling** | Two ways the Telegram bot receives messages: Telegram pushes them to the API, or the bot asks Telegram for them |
+| **Lakh (L)** | 1,00,000 in Indian digit grouping, so ₹1.22L = ₹122,000 |
 
 ---
 
@@ -85,7 +184,7 @@ On the free plan the API sleeps after about 15 minutes without requests. The fir
 
 **Tests and scripts** (run from `backend/`):
 ```powershell
-python -m pytest -q                    # 79 tests: cleaning, flags, no-future-data check, transfers, API, summary text and fallback, Telegram bot and webhook
+python -m pytest -q                    # 81 tests: cleaning, flags, no-future-data check, transfers, API, summary text and fallback, Telegram bot and webhook
 python scripts/dq_report.py            # writes output/dq_report.json
 python scripts/backtest.py             # backtests the risk flag at three service levels (~1 min)
 python scripts/export_example.py 2026-11-30 --refresh   # regenerates examples/
