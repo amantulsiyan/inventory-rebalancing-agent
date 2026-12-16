@@ -12,7 +12,6 @@ import os
 import threading
 from contextlib import asynccontextmanager
 
-from functools import lru_cache
 from typing import Literal, Optional
 
 import pandas as pd
@@ -49,24 +48,64 @@ def _date(d: str) -> pd.Timestamp:
     return ts
 
 
-# The web app asks for flags, transfers and the previous day's flags at once. Without the lock, each
-# request would miss the cache and work out the same date in parallel, which on Render's small free
-# CPU turned a 2.5 s calculation into 15 s. With it, the first request computes and the rest reuse it.
-_ANALYSE_LOCK = threading.Lock()
+# The web app asks for flags, transfers and the previous day's flags at once. Each date is worked out
+# once: the first request computes it while others for the same date wait on that date's lock, so
+# Render's small free CPU isn't split between identical calculations. Finished dates return at once,
+# and a date being computed never holds up another date. There are only ~180 dates, so no eviction.
+_RESULTS: dict = {}
+_LOCKS: dict = {}
+_LOCKS_GUARD = threading.Lock()
 
 
 def _analyse(d: str):
-    with _ANALYSE_LOCK:
-        return _analyse_cached(d)
+    hit = _RESULTS.get(d)
+    if hit is not None:
+        return hit
+    with _LOCKS_GUARD:
+        lock = _LOCKS.setdefault(d, threading.Lock())
+    with lock:
+        if d not in _RESULTS:
+            _RESULTS[d] = _compute(d)
+    return _RESULTS[d]
 
 
-@lru_cache(maxsize=256)
-def _analyse_cached(d: str):
+def _compute(d: str):
     s = snapshot(CD, d)
     pairs = compute_pairs(s)
     day = flags_for(s)
     transfers = recommend(pairs, s.transfers)
     return day, transfers, pairs
+
+
+_WELCOME = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inventory Rebalancing Agent API</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 20px;color:#1a1a1a;line-height:1.55}
+h1{font-size:1.5rem;margin-bottom:.25rem}p.sub{color:#666;margin-top:0}
+.ok{display:inline-block;background:#e6f4ea;color:#1e7b34;border-radius:999px;padding:2px 10px;font-size:.85rem}
+ul{padding-left:1.1rem}code{background:#f3f3f3;padding:1px 5px;border-radius:4px}
+a{color:#1a5fb4}
+@media (prefers-color-scheme:dark){body{background:#151515;color:#eee}code{background:#2a2a2a}p.sub{color:#aaa}.ok{background:#1d3a25;color:#8fd6a0}a{color:#8ab4f8}}
+</style></head><body>
+<h1>Inventory Rebalancing Agent API</h1>
+<p class="sub">Backend for the inventory rebalancing dashboard. <span class="ok">Running</span></p>
+<p>Data covers <b>__MIN__</b> to <b>__MAX__</b>.</p>
+<h2>Endpoints</h2>
+<ul>
+<li><a href="/api/health"><code>/api/health</code></a> — status check</li>
+<li><a href="/api/meta"><code>/api/meta</code></a> — date range, depots and SKUs</li>
+<li><code>/api/summary</code>, <code>/api/flags</code>, <code>/api/transfers</code>, <code>/api/pairs</code>, <code>/api/pair</code> — analysis for a date</li>
+<li><a href="/api/dq-report"><code>/api/dq-report</code></a> — data quality report</li>
+</ul>
+<p>Full reference with try-it-out: <a href="/docs">/docs</a></p>
+</body></html>"""
+
+
+@app.get("/", include_in_schema=False)
+def welcome():
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(_WELCOME.replace("__MIN__", str(MIN_DATE.date())).replace("__MAX__", str(MAX_DATE.date())))
 
 
 @app.get("/api/health")
