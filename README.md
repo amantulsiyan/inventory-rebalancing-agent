@@ -7,7 +7,7 @@ An AI agent that checks a distributor's 8 depots × 20 products every day. It fl
 | **Live app** | https://inventory-agent-app.onrender.com |
 | **API** | https://inventory-agent-api.onrender.com ([interactive docs](https://inventory-agent-api.onrender.com/docs)) |
 | **Telegram bot** | [@inventory_rebalancing_agent_bot](https://t.me/inventory_rebalancing_agent_bot) |
-| **Demo video** | _Coming soon: link to be added_ |
+| **Demo video** | [Watch on Google Drive](https://drive.google.com/file/d/1b_F41gHawCyHlh0gNh5r1u_Np_ass7Ng/view?usp=sharing) |
 
 > Hosted on Render's free plan. After about 15 minutes idle, the first request takes up to a minute while the API wakes up.
 
