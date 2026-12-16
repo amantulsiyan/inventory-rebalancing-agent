@@ -91,14 +91,14 @@ data/*.csv ─► clean ─► as-of-date snapshot ─► flag engine ─► reb
 | **PO (purchase order)** | A replenishment order from the supplier, with expected and actual arrival dates |
 | **In transit** | Ordered but not yet arrived. Counted on its *expected* date until it's more than 7 days overdue |
 | **Replenishment lead time (L)** | Days from ordering to arrival for a depot (2–4) |
-| **Delay buffer** | 2 extra days, the 95th percentile of PO lateness |
+| **Delay buffer** | Extra days for late deliveries: the 95th percentile of PO lateness, estimated from POs that had arrived by the analysis date (2 days on every date in this data) |
 | **Protection window (W)** | L + delay buffer: the soonest a new order can reliably arrive, so only a transfer can help inside it |
 | **Demand rate** | 28-day mean of units demanded, adjusted with a day-of-week profile |
 | **σ (sigma)** | Standard deviation of daily demand |
 | **Service level / z** | Target chance of not running out. 95% gives z = 1.65 |
 | **Safety stock** | z · σ · √W: a buffer against demand swings during the protection window |
 | **Days of cover** | Stock on hand ÷ daily demand rate |
-| **Review period** | 12 days, the typical gap between reorders |
+| **Review period** | The typical gap between reorders: the median gap between POs placed by the analysis date (11–12 days; 12 before there is enough history) |
 | **Order-up-to level** | Demand × (L + review period) + safety stock: what a depot should hold after reordering |
 | **Severity** | CRITICAL / HIGH / MEDIUM / LOW, ranked within each level by ₹ impact |
 | **₹ impact** | Unit cost × units short or in excess |
@@ -184,7 +184,7 @@ On the free plan the API sleeps after about 15 minutes without requests. The fir
 
 **Tests and scripts** (run from `backend/`):
 ```powershell
-python -m pytest -q                    # 81 tests: cleaning, flags, no-future-data check, transfers, API, summary text and fallback, Telegram bot and webhook
+python -m pytest -q                    # 91 tests: cleaning, flags, no-future-data check (data and parameters), transfers, API, summary text and fallback, Telegram bot and webhook
 python scripts/dq_report.py            # writes output/dq_report.json
 python scripts/backtest.py             # backtests the risk flag at three service levels (~1 min)
 python scripts/export_example.py 2026-11-30 --refresh   # regenerates examples/
@@ -214,11 +214,11 @@ Everything is computed **as of the chosen date D**, using only what a planner wo
 - inventory rows dated D or earlier;
 - POs ordered on or before D. A PO counts as delivered only if it arrived on or before D. For any other PO, only its **expected** arrival date is used; its actual arrival date is hidden.
 
-This filtering happens in one place, [`engine/snapshot.py`](backend/engine/snapshot.py). A test runs the engine on the full dataset and again on data cut off at D (with later arrivals erased) and requires identical results ([`tests/test_flags.py`](backend/tests/test_flags.py)).
+This filtering happens in one place, [`engine/snapshot.py`](backend/engine/snapshot.py). A test runs the engine on the full dataset and again on data cut off at D (with later arrivals erased) and requires identical results. A second test does the same for the two estimated parameters, the delay buffer and the review period ([`tests/test_flags.py`](backend/tests/test_flags.py)).
 
 **Building blocks**
 - **Demand rate** is the 28-day mean of `units_demanded`, adjusted by a day-of-week profile. I use demand rather than sales because sales stop when stock runs out, which hides demand exactly when a depot is short. Weekend demand is about 30% higher than weekday demand in this data.
-- **Lead time L** comes from `depots.csv` (2–4 days). It matches the PO data on 99.96% of orders. I add a **2-day delay buffer**, which is the 95th percentile of PO lateness.
+- **Lead time L** comes from `depots.csv` (2–4 days). It matches the PO data on 99.96% of orders. I add a **delay buffer**: the 95th percentile of lateness over POs that had arrived by the analysis date. It is 2 days on every date. Until 50 POs have arrived, a 2-day policy default is used.
 - **Protection window W = L + 2** is the soonest an order placed today can reliably arrive.
 - **Safety stock = 1.65 · σ · √W** gives a 95% service level.
 
@@ -227,7 +227,7 @@ This filtering happens in one place, [`engine/snapshot.py`](backend/engine/snaps
 | **STOCKOUT** | Closing stock = 0, **or** units sold < units demanded today | Demand went unmet. Counting days where the depot ran short but didn't hit zero catches lost sales that zero-stock alone misses. |
 | **STOCKOUT RISK** | Projected stock (on hand + POs on their expected date − forecast demand) falls **below safety stock within W days** | Inside W, a new order can no longer arrive in time, so only a transfer can help. Beyond W, a normal order can still fix it. |
 | **OVERSTOCK (MEDIUM, expiry)** | Days of cover > min(60, ½ × shelf life) | Stock that can't sell well within its shelf life risks being written off. |
-| **OVERSTOCK (LOW, excess)** | Stock > 1.5 × order-up-to level, where order-up-to = demand × (L + 12-day review period) + safety stock | Cash tied up well beyond what the depot's own ordering pattern needs. This is stock other depots could use. |
+| **OVERSTOCK (LOW, excess)** | Stock > 1.5 × order-up-to level, where order-up-to = demand × (L + review period) + safety stock, and the review period is the median gap between POs placed by the analysis date (12 days for most dates) | Cash tied up well beyond what the depot's own ordering pattern needs. This is stock other depots could use. |
 
 **Too little history.** Overstock needs a demand rate to compare stock against. With fewer than 7 days of demand history (1–6 Jun), one or two days of demand make almost any normal stock look like months of cover: on 1 Jun the rules would flag 45 pairs. So overstock checks are skipped until 7 days of history exist, and the app says so in a banner. Stockouts are still flagged, since they are observed facts, and risk flags are kept but noted as low confidence.
 
@@ -332,7 +332,7 @@ Files in [`examples/`](examples/): `2026-11-30_flags.json`, `_transfers.json`, `
 - Rebalancing is greedy per SKU, not a network-wide optimum.
 - Shelf life is applied to cover days, not to actual batch ages, because there is no batch data.
 - The first 6 days of June have too little demand history, so overstock isn't checked on those dates.
-- Two fixed parameters were calibrated once on the full six months of POs: the 2-day delay buffer (95th percentile of lateness) and the 12-day review period (median gap between POs). Per-date stock, demand and PO data are strictly as-of, but on early dates these two constants draw on later history. With more time I would estimate them from data up to each date.
+- The delay buffer and review period are estimated from POs known on the analysis date. Until there are 50 arrived POs or 100 reorder gaps (roughly the first three weeks of June), policy defaults of 2 and 12 days are used. A test checks that both values are identical with and without the later data.
 
 **With more time**
 - Add a trend-aware forecast (e.g. Holt-Winters) and estimate the service level per SKU.

@@ -7,7 +7,7 @@ USE_WEEKDAY_PROFILE = True     # Sat/Sun demand is ~30% above weekdays in this d
 
 # --- Replenishment ---
 # Lead time per depot comes from depots.csv (it matches PO expected-order gaps on 99.96% of POs).
-DELAY_BUFFER_DAYS = 2          # 95th percentile of PO delay (days late), outliers excluded
+DELAY_BUFFER_DAYS = 2          # default only: the engine re-estimates it as of each date (95th pct of PO lateness)
 OVERDUE_GRACE_DAYS = 7         # open PO > 7 days past expected: no longer counted as cover (agreed)
 
 # --- Stockout risk ---
@@ -17,7 +17,9 @@ SERVICE_LEVEL_Z = 1.65         # 95% cycle service level (agreed)
 OVERSTOCK_MAX_COVER_DAYS = 60       # agreed cap on cover days
 OVERSTOCK_SHELF_LIFE_FRACTION = 0.5 # agreed: never hold more than half the shelf life in cover
 EXCESS_COVER_MULTIPLIER = 1.5       # policy tier: on-hand > 1.5x the order-up-to level (agreed)
-REVIEW_PERIOD_DAYS = 12             # median gap between POs for one depot-SKU (data-derived)
+REVIEW_PERIOD_DAYS = 12             # default only: re-estimated as of each date (median gap between POs)
+PARAM_MIN_ARRIVED_POS = 50          # below this, use the default delay buffer
+PARAM_MIN_PO_GAPS = 100             # below this, use the default review period
 CAPACITY_WARN_UTILISATION = 0.90    # depot-level warning
 
 # --- Severity bands: days until projected stockout, as a fraction of lead time ---

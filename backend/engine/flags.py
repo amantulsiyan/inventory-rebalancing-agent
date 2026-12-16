@@ -60,7 +60,7 @@ def compute_pairs(s: Snapshot) -> pd.DataFrame:
     rows = []
     for r in t.itertuples(index=False):
         L = int(r.replenishment_lead_time_days)
-        W = L + C.DELAY_BUFFER_DAYS
+        W = L + s.delay_buffer_days
         mu = float(r.mu)
         ss = C.SERVICE_LEVEL_Z * float(r.sigma) * math.sqrt(W)
         pos = po_by_pair.get((r.depot_id, r.sku_id))
@@ -85,7 +85,7 @@ def compute_pairs(s: Snapshot) -> pd.DataFrame:
         unmet = int(r.units_demanded - r.units_sold)
         doc = (r.closing_stock / mu) if mu > 0 else float("inf")
         expiry_limit_days = min(C.OVERSTOCK_MAX_COVER_DAYS, C.OVERSTOCK_SHELF_LIFE_FRACTION * r.shelf_life_days)
-        order_up_to = mu * (L + C.REVIEW_PERIOD_DAYS) + ss
+        order_up_to = mu * (L + s.review_period_days) + ss
         policy_limit = C.EXCESS_COVER_MULTIPLIER * order_up_to
 
         status, severity, reasons = "OK", None, []

@@ -17,6 +17,8 @@ def test_flags_and_filters():
 def test_bad_dates():
     assert c.get("/api/flags", params={"date": "2026-12-05"}).status_code == 400
     assert c.get("/api/flags", params={"date": "nope"}).status_code == 400
+    for loose in ("2026/11/30", "2026-11-30T23:00", "30-11-2026", "2026-02-30", "20261130"):
+        assert c.get("/api/flags", params={"date": loose}).status_code == 400, loose
 
 
 def test_summary_always_returns_text(monkeypatch):

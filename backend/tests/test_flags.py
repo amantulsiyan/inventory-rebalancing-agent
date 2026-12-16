@@ -18,15 +18,33 @@ def truncated(cd, d):
     """What the world looked like on day d: future rows removed, future arrivals unknown."""
     d = pd.Timestamp(d)
     po = cd.purchase_orders[cd.purchase_orders.order_date <= d].copy()
-    po.loc[po.actual_arrival_date > d, "actual_arrival_date"] = pd.NaT
+    future = po.actual_arrival_date > d
+    po.loc[future, "actual_arrival_date"] = pd.NaT
+    po.loc[future, "delay_days"] = float("nan")   # lateness is unknown until arrival
+    po.loc[future, "is_delay_outlier"] = False
     return dataclasses.replace(cd, inventory=cd.inventory[cd.inventory.date <= d], purchase_orders=po)
 
 
-@pytest.mark.parametrize("d", ["2026-06-20", "2026-08-15", "2026-09-23", "2026-11-05", "2026-11-25", "2026-11-30"])
+@pytest.mark.parametrize("d", ["2026-06-20", "2026-06-25", "2026-07-01", "2026-08-15", "2026-09-23", "2026-11-05", "2026-11-25", "2026-11-30"])
 def test_no_future_leakage(cd, d):
     full = flags_for(snapshot(cd, d))
     trunc = flags_for(snapshot(truncated(cd, d), d))
     assert full == trunc
+
+
+@pytest.mark.parametrize("d", ["2026-06-10", "2026-06-25", "2026-07-01", "2026-09-01", "2026-11-30"])
+def test_parameters_estimated_as_of(cd, d):
+    """Delay buffer and review period must not depend on anything after d."""
+    full, trunc = snapshot(cd, d), snapshot(truncated(cd, d), d)
+    assert (full.delay_buffer_days, full.review_period_days) == (trunc.delay_buffer_days, trunc.review_period_days)
+
+
+def test_parameters_change_with_history(cd):
+    """Early dates use the policy default; later dates use the estimate from data known so far."""
+    import config as C
+    early = snapshot(cd, "2026-06-05")
+    assert (early.delay_buffer_days, early.review_period_days) == (C.DELAY_BUFFER_DAYS, C.REVIEW_PERIOD_DAYS)
+    assert snapshot(cd, "2026-07-01").review_period_days == 11
 
 
 def test_snapshot_hides_future_arrivals(cd):

@@ -9,6 +9,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import threading
 from contextlib import asynccontextmanager
 
@@ -38,10 +39,16 @@ CD = clean(load_raw())
 MIN_DATE, MAX_DATE = CD.inventory.date.min(), CD.inventory.date.max()
 
 
+_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
 def _date(d: str) -> pd.Timestamp:
+    # Strict: "2026/11/30" or "2026-11-30T23:00" would otherwise be silently accepted
+    if not isinstance(d, str) or not _DATE_RE.fullmatch(d.strip()):
+        raise HTTPException(400, "date must be YYYY-MM-DD")
     try:
-        ts = pd.Timestamp(d).normalize()
-    except (ValueError, TypeError, AttributeError):  # AttributeError: "" parses to NaT, which has no normalize()
+        ts = pd.Timestamp(d.strip()).normalize()
+    except (ValueError, TypeError, AttributeError):  # e.g. 2026-02-30
         raise HTTPException(400, "date must be YYYY-MM-DD")
     if not (MIN_DATE <= ts <= MAX_DATE):
         raise HTTPException(400, f"date must be between {MIN_DATE.date()} and {MAX_DATE.date()}")
