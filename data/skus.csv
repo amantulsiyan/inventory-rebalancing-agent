@@ -1,0 +1,21 @@
+sku_id,sku_name,category,unit_cost_inr,shelf_life_days,case_size
+S001,Wheat Flour 5kg,Staples,260,180,10
+S002,Basmati Rice 5kg,Staples,520,365,10
+S003,Toor Dal 1kg,Staples,160,270,20
+S004,Sunflower Oil 1L,Staples,150,270,12
+S005,Sugar 1kg,Staples,48,365,20
+S006,Tea 500g,Beverages,240,365,24
+S007,Instant Coffee 100g,Beverages,310,540,24
+S008,Glucose Biscuits 800g,Snacks,90,180,24
+S009,Potato Chips 150g,Snacks,50,120,48
+S010,Instant Noodles 4-pack,Snacks,56,270,24
+S011,Toothpaste 150g,Personal Care,95,730,36
+S012,Bath Soap 4-pack,Personal Care,180,730,24
+S013,Shampoo 340ml,Personal Care,270,730,24
+S014,Detergent Powder 1kg,Home Care,120,540,20
+S015,Dishwash Liquid 500ml,Home Care,105,540,24
+S016,Floor Cleaner 1L,Home Care,190,540,12
+S017,Milk Powder 500g,Dairy,230,270,24
+S018,Ghee 1L,Dairy,620,270,12
+S019,Chocolate Bar 50g,Confectionery,40,240,96
+S020,Fruit Juice 1L,Beverages,110,180,12

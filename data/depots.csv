@@ -1,0 +1,9 @@
+depot_id,city,region,storage_capacity_units,replenishment_lead_time_days
+D01,Mumbai,West,24000,3
+D02,Pune,West,16000,2
+D03,Nashik,West,9000,3
+D04,Nagpur,Central,12000,4
+D05,Ahmedabad,West,18000,3
+D06,Surat,West,12000,3
+D07,Indore,Central,11000,4
+D08,Bhopal,Central,9000,4
