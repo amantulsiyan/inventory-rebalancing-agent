@@ -87,7 +87,7 @@ def grounding_check(summary: str, sources: list[Any]) -> list[str]:
 # A snake_case word that is one of the briefing's own field names means the model leaked JSON
 # keys into prose (seen in testing: "(days_until_due: -4)").
 _FIELD = re.compile(r"\b[a-z]+(?:_[a-z]+)+\b")
-_FIELD_PAREN = re.compile(r"\s*\((?:[a-z]+(?:_[a-z]+)+)\s*[:=][^)]*\)")
+_FIELD_PAREN = re.compile(r"\s*\(`?(?:[a-z]+(?:_[a-z]+)+)`?\s*[:=][^)]*\)")
 
 
 def _keys(o: Any, out: set[str] | None = None) -> set[str]:
