@@ -10,7 +10,7 @@ const COLS = [
   ["in_transit_units", "In transit", true], ["days_to_stockout", "Days to 0", true], ["impact_inr", "₹ impact", true],
 ];
 
-export default function FlagsTable({ date, flags, meta, depot, setDepot }) {
+export default function FlagsTable({ date, flags, evaluated, meta, depot, setDepot }) {
   const [f, setF] = useState({ status: "", severity: "", q: "" });
   const [sort, setSort] = useState({ key: "severity", dir: 1 });
   const [selected, setSelected] = useState(null);
@@ -29,13 +29,13 @@ export default function FlagsTable({ date, flags, meta, depot, setDepot }) {
   const source = showAll && all ? all : flags;
 
   const rows = useMemo(() => {
-    const q = f.q.toLowerCase();
+    const q = f.q.trim().toLowerCase();
     const r = source.filter((x) =>
       (!f.status || x.status === f.status) && (!f.severity || x.severity === f.severity) &&
       (!depot || x.depot_id === depot) &&
       (!q || `${x.sku_name} ${x.sku_id} ${x.category} ${x.city}`.toLowerCase().includes(q)));
-    const val = (x) => (sort.key === "severity"
-      ? flagRank(x)
+    const val = (x) => (sort.key === "severity" ? flagRank(x)
+      : sort.key === "days_to_stockout" && x.closing_stock === 0 ? 0 // shown as "Out": already at zero
       : x[sort.key]);
     return [...r].sort((a, b) => {
       const va = val(a), vb = val(b);
@@ -70,9 +70,10 @@ export default function FlagsTable({ date, flags, meta, depot, setDepot }) {
         <h2 className="card-title">{showAll ? "All depot-SKUs" : "Flagged depot-SKUs"}</h2>
         <div className="head-actions">
           <span className="card-note">
-            {rows.length} of {source.length} shown · {showAll ? `${flags.length} flagged` : `${meta.depots.length * meta.skus.length - flags.length} pairs healthy`}
+            {rows.length} of {source.length} shown · {showAll ? `${flags.length} flagged` : `${(evaluated ?? meta.depots.length * meta.skus.length) - flags.length} pairs healthy`}
           </span>
-          <button className="btn" onClick={exportPdf} disabled={pdfBusy} title="Download the table as shown (filters and sort) as a PDF">
+          <button className="btn" onClick={exportPdf} disabled={pdfBusy || rows.length === 0}
+                  title={rows.length ? "Download the table as shown (filters and sort) as a PDF" : "No rows to download"}>
             <Download />{pdfBusy ? "Preparing…" : "Download PDF"}
           </button>
         </div>
@@ -108,7 +109,11 @@ export default function FlagsTable({ date, flags, meta, depot, setDepot }) {
       {showAll && !all && !allErr && <p className="muted small">Loading all pairs…</p>}
       {allErr && <div className="error">{allErr}</div>}
       {source.length === 0 ? <p className="muted">No problems flagged on this date.</p> : rows.length === 0 ? (
-        <p className="muted">No flags match these filters.</p>
+        <p className="muted">No {showAll ? "pairs" : "flags"} match these filters.{" "}
+          <button type="button" className="link-btn" onClick={() => { setF({ status: "", severity: "", q: "" }); setDepot(""); }}>
+            Clear filters
+          </button>
+        </p>
       ) : (
         <div className="table-wrap">
           <table>
@@ -128,7 +133,7 @@ export default function FlagsTable({ date, flags, meta, depot, setDepot }) {
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(x); } }}
                     aria-label={`${x.sku_name} at ${x.city}, ${x.severity ? `${x.severity.toLowerCase()} ${STATUS_LABEL[x.status].toLowerCase()}` : "healthy"}. Open details`}
                     className={`clickable ${selected === x ? "sel" : ""} ${x.status === "OK" ? "ok-row" : ""}`}>
-                  <td><span className={`sev ${x.severity || "OK"}`}>{sevLabel(x.severity)}</span></td>
+                  <td>{x.severity ? <span className={`sev ${x.severity}`}>{sevLabel(x.severity)}</span> : <span className="muted">—</span>}</td>
                   <td className="status">{STATUS_LABEL[x.status]}</td>
                   <td>{x.city}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{x.sku_name}</td>

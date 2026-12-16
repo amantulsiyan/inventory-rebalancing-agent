@@ -59,6 +59,7 @@ export default function Summary({ date }) {
             {s.leaked_fields?.length > 0 && <div className="warn">Contains internal field names: {s.leaked_fields.join(", ")}. Try Regenerate.</div>}
             {s.unverified_numbers?.length > 0 && <div className="warn">Numbers not found in the data: {s.unverified_numbers.join(", ")}</div>}
             {s.error && <div className="warn">LLM unavailable: {s.error}</div>}
+            {s.refresh_error && <div className="warn">Regenerate failed ({s.refresh_error}), so this is the saved summary.</div>}
           </div>
         </>
       )}

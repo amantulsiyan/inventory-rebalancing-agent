@@ -5,7 +5,7 @@ import { api } from "./api";
 const TITLES = {
   INV_DUPLICATE_ROWS: "Duplicate inventory rows",
   INV_BLANK_CLOSING: "Blank closing stock",
-  INV_MISSING_DAYS: "Missing depot-days",
+  INV_MISSING_DAYS: "Missing days",
   INV_CONTINUITY_BREAK: "Opening ≠ previous closing",
   INV_DEMAND_SPIKES: "Demand spikes",
   INV_NEGATIVE_QTY: "Negative quantities",

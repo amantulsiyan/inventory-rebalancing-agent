@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Close } from "./icons.jsx";
-import { inr, num, sevLabel, STATUS_LABEL } from "./format.js";
+import { days, inr, niceDate, niceReason, num, sevLabel, STATUS_LABEL } from "./format.js";
 
 // Hatched demand bars (red where demand went unmet) + stock line, with a y-axis.
 function Chart({ hist }) {
@@ -85,13 +85,14 @@ export default function PairDetail({ date, flag, onClose }) {
 
         {po && (
           <div className="summary-foot" style={{ marginTop: 0 }}>
-            Next purchase order <b>{po.po_id}</b>: {num(po.quantity)} units, expected {po.expected_arrival_date}
-            {po.days_overdue > 0 ? <span className="warn"> · {po.days_overdue} days overdue</span> : ` · in ${po.days_until_due} day(s)`}
+            Next purchase order <b>{po.po_id}</b>: {num(po.quantity)} units, expected {niceDate(po.expected_arrival_date)}
+            {po.days_overdue > 0 ? <span className="warn"> · {days(po.days_overdue)} overdue</span>
+              : po.days_until_due === 0 ? " · due today" : ` · in ${days(po.days_until_due)}`}
           </div>
         )}
 
         <ul className="reasons">
-          {flag.reasons.length ? flag.reasons.map((r, i) => <li key={i}>{r}</li>) : <li>No problem: stock covers the protection window and is within normal levels.</li>}
+          {flag.reasons.length ? flag.reasons.map((r, i) => <li key={i}>{niceReason(r)}</li>) : <li>No problem: stock covers the protection window and is within normal levels.</li>}
         </ul>
 
         <div className="card" style={{ marginTop: 16, padding: 18 }}>

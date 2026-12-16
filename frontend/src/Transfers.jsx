@@ -32,7 +32,7 @@ export default function Transfers({ data }) {
                     <td>{x.from_city}{x.donor_is_overstocked && <span className="chip">overstock</span>}</td>
                     <td>{x.to_city} <span className={`sev ${x.receiver_severity}`} style={{ marginLeft: 6 }}>
                       {STATUS_LABEL[x.receiver_status]}</span></td>
-                    <td className="num">{x.quantity.toLocaleString("en-IN")} <span className="muted small">({x.cases} cases)</span></td>
+                    <td className="num">{x.quantity.toLocaleString("en-IN")} <span className="muted small">({x.cases} case{x.cases === 1 ? "" : "s"})</span></td>
                     <td className="num">{x.transfer_lead_time_days} day{x.transfer_lead_time_days > 1 ? "s" : ""}</td>
                     <td className="num">{inr(x.total_cost_inr)}</td>
                     <td className="num">{inr(x.value_protected_inr)}</td>

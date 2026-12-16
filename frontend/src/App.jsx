@@ -9,7 +9,7 @@ const TABS = ["Overview", "Transfers", "Data quality"];
 const SLUG = { Overview: "overview", Transfers: "transfers", "Data quality": "data-quality" };
 const SUB = {
   Overview: "Network status at the end of the selected day, using only data known on that day.",
-  Transfers: "Depot-to-depot moves that cover shortages faster than a new supplier order.",
+  Transfers: "Depot-to-depot moves that cover shortages from another depot's spare stock.",
   "Data quality": "Problems found in the source files and how each one was handled. Covers the whole dataset.",
 };
 

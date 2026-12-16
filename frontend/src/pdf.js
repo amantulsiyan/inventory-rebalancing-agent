@@ -1,6 +1,6 @@
 // PDF export for the flags table and the AI summary (built in the browser with pdfmake).
 // pdfmake is loaded only when someone clicks Download, so it doesn't weigh down the page.
-import { STATUS_LABEL, sevLabel } from "./format.js";
+import { niceReason, STATUS_LABEL, sevLabel } from "./format.js";
 
 const INK = "#111214", MUTED = "#6b6e76", LINE = "#e4e4e7", BRAND = "#f97316";
 const SEV_COLOR = { CRITICAL: "#dc2626", HIGH: "#ea580c", MEDIUM: "#ca8a04", LOW: "#2563eb" };
@@ -92,7 +92,7 @@ export function flagsDoc({ date, rows, filters, showAll }) {
   const head = ["Severity", "Status", "Depot", "Product", "Stock", "Demand/day", "Cover (d)", "In transit", "Days to 0", "₹ impact", "Why"]
     .map((t, i) => ({ text: t, bold: true, color: MUTED, fontSize: 8, alignment: i >= 4 && i <= 9 ? "right" : "left" }));
   const body = rows.map((r) => [
-    { text: sevLabel(r.severity), bold: !!r.severity, color: SEV_COLOR[r.severity] || MUTED },
+    { text: r.severity ? sevLabel(r.severity) : "-", bold: !!r.severity, color: SEV_COLOR[r.severity] || MUTED },
     STATUS_LABEL[r.status] || r.status,
     r.city,
     r.sku_name,
@@ -102,7 +102,7 @@ export function flagsDoc({ date, rows, filters, showAll }) {
     { text: n(r.in_transit_units), alignment: "right" },
     { text: r.closing_stock === 0 && r.status !== "OK" ? "Out" : n(r.days_to_stockout), alignment: "right" },
     { text: rupees(r.impact_inr), alignment: "right" },
-    { text: (r.reasons || []).join("; ") || "-", fontSize: 7.5, color: MUTED },
+    { text: (r.reasons || []).map(niceReason).join("; ") || "-", fontSize: 7.5, color: MUTED },
   ].map((c) => (typeof c === "string" ? { text: c } : c)).map((c) => (r.status === "OK" ? { ...c, color: MUTED } : c)));
 
   return {

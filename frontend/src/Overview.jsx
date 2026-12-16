@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Bulb, Down, Up } from "./icons.jsx";
-import { inr, inrShort } from "./format.js";
+import { inr, inrShort, sevLabel } from "./format.js";
 import FlagsTable from "./FlagsTable.jsx";
 import Summary from "./Summary.jsx";
 
@@ -45,7 +45,8 @@ function DepotChart({ day, meta, depot, pickDepot }) {
   const top = rows.reduce((a, b) => (b.impact > a.impact ? b : a), rows[0]);
   const hot = hover || depot || (top.total > 0 ? top.depot_id : ""); // nothing to highlight on a clean day
   const PLOT = 190; // px available for bars
-  const ticks = [max, Math.round(max * 2 / 3), Math.round(max / 3)];
+  const step = Math.ceil(max / 4); // whole-number ticks, at most 4 of them
+  const ticks = Array.from({ length: Math.floor(max / step) }, (_, i) => (i + 1) * step);
   const hr = rows.find((r) => r.depot_id === hot);
   const hi = rows.indexOf(hr);
   const n = rows.length;
@@ -65,7 +66,7 @@ function DepotChart({ day, meta, depot, pickDepot }) {
                    className={`col ${r.depot_id === hot ? "hot" : ""} ${none ? "nodata" : ""}`}
                    onClick={() => pickDepot(r.depot_id)} onKeyDown={onKey(() => pickDepot(r.depot_id))}
                    onMouseEnter={() => setHover(r.depot_id)} onFocus={() => setHover(r.depot_id)} onBlur={() => setHover("")}
-                   aria-label={none ? `${r.city}: no data on this date` : `${r.city}: ${r.total} flags. Show in table`}>
+                   aria-label={none ? `${r.city}: no data on this date` : `${r.city}: ${r.total} flag${r.total === 1 ? "" : "s"}. Show in table`}>
                 <div className="lbl">{r.city}</div>
                 <div className="num">{none ? "—" : r.total}</div>
                 {none ? <div className="nodata-lbl">no data</div> : (
@@ -86,7 +87,8 @@ function DepotChart({ day, meta, depot, pickDepot }) {
               top: 290 - (hr.total / max) * PLOT - 22,
             }}>
               <span className="tag">
-                <b>{hr.city}</b>&nbsp;·&nbsp;{hr.out} stockout · {hr.short - hr.out} at risk · {hr.over} overstock&nbsp;|&nbsp;<b>{inr(hr.impact)}</b>
+                <b>{hr.city}</b>&nbsp;·&nbsp;{hr.total === 0 ? "no flags" : <>
+                  {hr.out} stockout · {hr.short - hr.out} at risk · {hr.over} overstock&nbsp;|&nbsp;<b>{inr(hr.impact)}</b></>}
               </span>
             </div>
           )}
@@ -147,7 +149,7 @@ function SeverityDots({ day, prev }) {
       <div className="dotstat">
         <div className="big">{day.flags.length}</div>
         <div className="dots">
-          {top > 0 && peak && <span className="peak tag">Most: <b>&nbsp;{peak.toLowerCase()}</b></span>}
+          {top > 0 && peak && <span className="peak tag">Most: <b>&nbsp;{sevLabel(peak)}</b></span>}
           {sevs.map((s, i) => (
             <div key={s} style={{ textAlign: "center" }}>
               <div className="group">
@@ -175,8 +177,12 @@ function SeverityDots({ day, prev }) {
 const UNITS_PER_DOT = 10;
 
 function CategoryDots({ day, meta }) {
-  const cats = [...new Set(meta.skus.map((s) => s.category))];
-  const units = cats.map((c) => day.flags.filter((f) => f.category === c).reduce((s, f) => s + f.unmet_today, 0));
+  // categories sorted by unmet units, so the dot columns read in the same order as the note below them
+  const byCat = [...new Set(meta.skus.map((s) => s.category))]
+    .map((c) => [c, day.flags.filter((f) => f.category === c).reduce((s, f) => s + f.unmet_today, 0)])
+    .sort((a, b) => b[1] - a[1]);
+  const cats = byCat.map(([c]) => c);
+  const units = byCat.map(([, u]) => u);
   const unmet = units.reduce((a, b) => a + b, 0);
   const top = Math.max(...units);
   const peakI = units.filter((u) => u === top).length === 1 ? units.indexOf(top) : -1;
@@ -193,7 +199,7 @@ function CategoryDots({ day, meta }) {
           {cats.map((c, i) => {
             const n = Math.min(12, Math.ceil(units[i] / UNITS_PER_DOT));
             return (
-              <div key={c} className="group" title={`${c}: ${units[i]} units unmet`}>
+              <div key={c} className="group" title={`${c}: ${units[i]} units unmet`} role="img" aria-label={`${c}: ${units[i]} units unmet`}>
                 {Array.from({ length: Math.max(2, n) }).map((_, k) => (
                   <span key={k} className="dot" style={{ background: k < n ? "var(--red)" : "#e6e7ea" }} />
                 ))}
@@ -203,13 +209,17 @@ function CategoryDots({ day, meta }) {
         </div>
       </div>
       <div className="card-note" style={{ marginTop: 14 }}>
-        {unmet ? `By product category · each dot ≈ ${UNITS_PER_DOT} units` : "Every order was filled today"}
+        {unmet ? <>
+          {byCat.filter(([, u]) => u > 0).map(([c, u]) => `${c} ${u.toLocaleString("en-IN")}`).join(" · ")}
+          <span className="muted"> · each dot ≈ {UNITS_PER_DOT} units</span>
+        </> : "Every order was filled today"}
       </div>
     </div>
   );
 }
 
-function Insight({ transfers }) {
+function Insight({ transfers, shortages }) {
+  const [pick, setPick] = useState(0);
   const t = transfers?.transfers || [];
   if (!transfers) return <div className="card span-4 insight"><p>Loading…</p></div>;
   if (!t.length) {
@@ -218,19 +228,30 @@ function Insight({ transfers }) {
         <span className="tag"><Bulb />&nbsp;Insights</span>
         <div className="big">0</div>
         <h4>No transfers needed today.</h4>
-        <p>No shortage can be covered by another depot's surplus within its lead time.</p>
+        <p>{shortages ? "No shortage can be covered by another depot's spare stock in time and at a sensible cost."
+          : "There are no stockouts or at-risk items to cover."}</p>
       </div>
     );
   }
-  const top = t[0];
+  const shown = t.slice(0, 5);
+  const m = shown[Math.min(pick, shown.length - 1)];
+  const label = shown.length > 1 ? `Move ${Math.min(pick, shown.length - 1) + 1} of ${shown.length}` : "Top move";
   return (
     <div className="card span-4 insight">
       <span className="tag"><Bulb />&nbsp;Insights</span>
       <div className="big">{inrShort(transfers.total_value_protected_inr)}</div>
       <h4>Protected by {t.length} transfer{t.length > 1 ? "s" : ""} costing {inr(transfers.total_cost_inr)}.</h4>
-      <p>Top move: {top.quantity.toLocaleString("en-IN")} × {top.sku_name} from {top.from_city} to {top.to_city},
-        arriving in {top.transfer_lead_time_days} day{top.transfer_lead_time_days > 1 ? "s" : ""}.</p>
-      <div className="prog">{t.slice(0, 5).map((_, i) => <i key={i} className={i === 0 ? "on" : ""} />)}</div>
+      <p>{label}: {m.quantity.toLocaleString("en-IN")} × {m.sku_name} from {m.from_city} to {m.to_city},
+        arriving in {m.transfer_lead_time_days} day{m.transfer_lead_time_days > 1 ? "s" : ""}.</p>
+      {shown.length > 1 && (
+        <div className="prog" role="group" aria-label="Show another transfer">
+          {shown.map((x, i) => (
+            <button key={i} type="button" className={i === pick ? "on" : ""} aria-pressed={i === pick}
+                    aria-label={`Transfer ${i + 1}: ${x.sku_name}, ${x.from_city} to ${x.to_city}`}
+                    onClick={() => setPick(i)} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -272,9 +293,9 @@ export default function Overview({ date, day, prev, transfers, meta }) {
       <ValueCard day={day} prev={prev} transfers={transfers} />
       <SeverityDots day={day} prev={prev} />
       <CategoryDots day={day} meta={meta} />
-      <Insight transfers={transfers} />
+      <Insight key={date} transfers={transfers} shortages={day.flags.filter(isShort).length} />
       <div className="card span-12" ref={tableRef} style={{ scrollMarginTop: 16 }}>
-        <FlagsTable date={date} flags={day.flags} meta={meta} depot={depot} setDepot={setDepot} />
+        <FlagsTable date={date} flags={day.flags} evaluated={day.pairs_evaluated} meta={meta} depot={depot} setDepot={setDepot} />
       </div>
       <div className="card span-12"><Summary date={date} /></div>
     </div>
