@@ -73,7 +73,7 @@ def _norm(n: str) -> set[str]:
 
 
 def grounding_check(summary: str, sources: list[Any]) -> list[str]:
-    allowed: set[str] = set(map(str, range(0, 32)))  # small counts, days, dates
+    allowed: set[str] = set()
     for src in sources:
         for n in _numbers(json.dumps(src, default=str)):
             allowed |= _norm(n)
@@ -111,8 +111,10 @@ def clean_text(summary: str, brief: dict[str, Any]) -> tuple[str, list[str]]:
 
 
 def _fingerprint(brief: dict[str, Any]) -> str:
-    """Cache key: changes when the engine's output or the prompt changes."""
-    return hashlib.sha1((SYSTEM_PROMPT + json.dumps(brief, sort_keys=True, default=str)).encode()).hexdigest()[:16]
+    """Cache key: changes when the inputs, prompt, or configured model chain changes."""
+    models = [C.GEMINI_MODEL, *C.GEMINI_FALLBACK_MODELS]
+    payload = SYSTEM_PROMPT + json.dumps({"models": models, "brief": brief}, sort_keys=True, default=str)
+    return hashlib.sha1(payload.encode()).hexdigest()[:16]
 
 
 def fallback_summary(day: dict[str, Any], transfers: list[dict[str, Any]]) -> str:

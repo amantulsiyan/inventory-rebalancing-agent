@@ -39,6 +39,16 @@ def test_grounding_check():
     from agent.agent import grounding_check
     assert grounding_check("Mumbai has 1068 units overdue", [{"x": 1068}]) == []
     assert grounding_check("Mumbai has 9999 units", [{"x": 1068}]) == ["9999"]
+    assert grounding_check("There are 17 affected depots", [{"x": 6}]) == ["17"]
+
+
+def test_summary_cache_fingerprint_tracks_model_chain(monkeypatch):
+    import agent.agent as ag
+
+    brief = {"date": "2026-11-30", "flags": []}
+    before = ag._fingerprint(brief)
+    monkeypatch.setattr(ag.C, "GEMINI_MODEL", "different-model")
+    assert ag._fingerprint(brief) != before
 
 
 def test_summary_text_cleanup():

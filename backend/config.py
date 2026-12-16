@@ -26,7 +26,7 @@ CAPACITY_WARN_UTILISATION = 0.90    # depot-level warning
 # MEDIUM: below safety stock within the protection window.
 SEVERITY_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
 
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 # Tried in order if the primary is overloaded (503) or rate-limited (429). All free tier.
-GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]
+GEMINI_FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]
 GEMINI_RETRIES_PER_MODEL = 3
