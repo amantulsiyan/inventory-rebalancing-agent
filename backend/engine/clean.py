@@ -8,7 +8,7 @@ Issues handled (found by profiling the raw files):
   4. Other opening/closing continuity breaks    -> reported (expected to be only the gap above)
   5. Inventory identity violations              -> reported; trust reported closing
   6. Negative / non-numeric quantities          -> reported; set to NaN
-  7. sold > demanded or sold > available        -> reported; cap sold at demanded
+  7. sold > demanded                            -> reported; raise demanded to sold (none in this data)
   8. Receipts with no matching PO arrival        -> reported (both mismatches are explained
                                                    by issues 1 and 3)
   9. Open POs already overdue at end of data     -> kept; flagged downstream by the engine

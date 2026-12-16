@@ -72,6 +72,9 @@ def recommend(pairs: pd.DataFrame, transfers: pd.DataFrame) -> list[dict[str, An
             if qty <= 0:
                 continue
             s["units"] -= qty
+            # value protected counts only the shortfall this transfer still covers, so a receiver
+            # served by several donors never adds up to more than its shortfall
+            covers = min(qty, need)
             need -= qty
             route = routes.loc[(dep, r.depot_id)]
             out.append({
@@ -81,7 +84,7 @@ def recommend(pairs: pd.DataFrame, transfers: pd.DataFrame) -> list[dict[str, An
                 "quantity": int(qty), "cases": int(qty // case),
                 "transfer_lead_time_days": lt, "distance_km": int(route.distance_km),
                 "cost_per_unit_inr": cost, "total_cost_inr": round(qty * cost),
-                "value_protected_inr": round(min(qty, r.shortfall_units) * r.unit_cost_inr),
+                "value_protected_inr": round(covers * r.unit_cost_inr),
                 "receiver_status": r.status, "receiver_severity": r.severity,
                 "receiver_days_to_stockout": None if pd.isna(r.days_to_stockout) else int(r.days_to_stockout),
                 "donor_is_overstocked": s["overstock"],

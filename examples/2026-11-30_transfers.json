@@ -54,7 +54,7 @@
       "distance_km": 836,
       "cost_per_unit_inr": 11.53,
       "total_cost_inr": 138,
-      "value_protected_inr": 1320,
+      "value_protected_inr": 990,
       "receiver_status": "STOCKOUT",
       "receiver_severity": "CRITICAL",
       "receiver_days_to_stockout": 1,
@@ -103,5 +103,5 @@
     }
   ],
   "total_cost_inr": 3213,
-  "total_value_protected_inr": 122110
+  "total_value_protected_inr": 121780
 }

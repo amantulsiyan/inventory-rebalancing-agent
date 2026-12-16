@@ -11,7 +11,7 @@ An AI agent that checks a distributor's 8 depots × 20 products every day. It fl
 
 > Hosted on Render's free plan. After about 15 minutes idle, the first request takes up to a minute while the API wakes up.
 
-**Stack:** Python 3.11 · FastAPI · pandas · Google Gemini (`gemini-2.5-flash`, free tier) · React (Vite) · Telegram Bot API · Render
+**Stack:** Python 3.11 · FastAPI · pandas · Google Gemini (`gemini-3.5-flash-lite`, free tier) · React (Vite) · Telegram Bot API · Render
 
 ### Screenshots (30 Nov 2026)
 
@@ -298,7 +298,7 @@ Code: [`engine/rebalance.py`](backend/engine/rebalance.py). For each SKU:
 - A transfer must **arrive in time** (transfer lead time ≤ the receiver's days to stockout) and **be worth it** (cost per unit ≤ 25% of unit cost).
 - Quantities are rounded to **whole cases**. Among the routes that qualify, the fastest and then cheapest is chosen.
 
-**30 Nov:** 5 transfers costing ₹3,213 would protect ₹1,22,110 of stock value. The main one moves 612 units of sunflower oil from Pune (overstocked) to Mumbai (out of stock, with its PO 22 days overdue). That transfer takes 1 day, versus Mumbai's 3-day replenishment lead time.
+**30 Nov:** 5 transfers costing ₹3,213 would protect ₹1,21,780 of stock value. The main one moves 612 units of sunflower oil from Pune (overstocked) to Mumbai (out of stock, with its PO 22 days overdue). That transfer takes 1 day, versus Mumbai's 3-day replenishment lead time.
 
 ---
 
@@ -332,6 +332,7 @@ Files in [`examples/`](examples/): `2026-11-30_flags.json`, `_transfers.json`, `
 - Rebalancing is greedy per SKU, not a network-wide optimum.
 - Shelf life is applied to cover days, not to actual batch ages, because there is no batch data.
 - The first 6 days of June have too little demand history, so overstock isn't checked on those dates.
+- Two fixed parameters were calibrated once on the full six months of POs: the 2-day delay buffer (95th percentile of lateness) and the 12-day review period (median gap between POs). Per-date stock, demand and PO data are strictly as-of, but on early dates these two constants draw on later history. With more time I would estimate them from data up to each date.
 
 **With more time**
 - Add a trend-aware forecast (e.g. Holt-Winters) and estimate the service level per SKU.
