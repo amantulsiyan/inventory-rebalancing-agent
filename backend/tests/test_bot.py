@@ -68,3 +68,33 @@ def test_chunks_split_long_text_on_lines():
 def test_pair_table_has_seven_days():
     out = bot.handle_text("/pair D01 S004 2026-11-30")
     assert len(re.findall(r"^2026-11-\d\d ", out, re.M)) == 7
+
+
+def _record_tg(monkeypatch):
+    calls = []
+
+    def fake(client, method, **p):
+        calls.append((method, p.get("text", "")))
+        return {"ok": True, "result": {"message_id": 7}}
+    monkeypatch.setattr(bot, "tg", fake)
+    return calls
+
+
+def test_slow_summary_shows_progress_then_replaces_it(monkeypatch):
+    import time
+    calls = _record_tg(monkeypatch)
+    monkeypatch.setattr(bot, "PROGRESS_FIRST_S", 0.05)
+    monkeypatch.setattr(bot, "PROGRESS_EVERY_S", 0.05)
+    monkeypatch.setattr(bot, "handle_text", lambda t: (time.sleep(0.3), "DONE")[1])
+    bot._process(None, {"message": {"chat": {"id": 1}, "text": "/summary"}})
+    methods = [m for m, _ in calls]
+    assert calls[1] == ("sendMessage", bot.PROGRESS[0])
+    assert "editMessageText" in methods
+    assert methods[-2:] == ["deleteMessage", "sendMessage"] and calls[-1][1] == "DONE"
+
+
+def test_fast_summary_sends_no_progress(monkeypatch):
+    calls = _record_tg(monkeypatch)
+    monkeypatch.setattr(bot, "handle_text", lambda t: "DONE")
+    bot._process(None, {"message": {"chat": {"id": 1}, "text": "/summary"}})
+    assert [m for m, _ in calls] == ["sendChatAction", "sendMessage"]

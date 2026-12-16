@@ -16,7 +16,7 @@ import logging
 import os
 import re
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from typing import Any
 
 import httpx
@@ -283,6 +283,16 @@ MENU = {"inline_keyboard": [[{"text": "📝 Summary", "callback_data": "summary"
                             [{"text": "🚚 Transfers", "callback_data": "transfers"},
                              {"text": "🔴 Critical only", "callback_data": "flags critical"}]]}
 SLOW = {"summary"}
+# Shown while a slow command runs, so the user knows the bot is alive. One line every few seconds.
+PROGRESS = ["⏳ Working on your summary. This can take up to a minute…",
+            "📦 Reading stock levels across all 8 depots…",
+            "🔎 Checking stockouts, at-risk items and overstock…",
+            "🚚 Working out which transfers would help…",
+            "🤖 The AI is writing it up…",
+            "✅ Checking every number against the data…",
+            "⏳ Almost there…"]
+PROGRESS_FIRST_S = 1.5  # a cached summary is back before this, so no status message is shown
+PROGRESS_EVERY_S = 6    # Telegram's "typing…" lasts 5 s, so it's renewed with each line
 
 
 def handle_text(text: str) -> str:
@@ -346,8 +356,33 @@ def _process(client: httpx.Client, upd: dict) -> None:
         return
     name = text.split()[0][1:].split("@")[0].lower() if text.startswith("/") else ""
     if name in SLOW:
-        tg(client, "sendChatAction", chat_id=chat, action="typing")
+        reply(client, chat, _with_progress(client, chat, text))
+        return
     reply(client, chat, handle_text(text), menu=name in ("start", "help"))
+
+
+def _with_progress(client: httpx.Client, chat: int, text: str) -> str:
+    """Run a slow command, posting a status line that changes every few seconds until it's done."""
+    tg(client, "sendChatAction", chat_id=chat, action="typing")
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        job = pool.submit(handle_text, text)
+        msg_id, i, wait = None, 0, PROGRESS_FIRST_S
+        while True:
+            try:
+                out = job.result(timeout=wait)
+            except TimeoutError:
+                pass
+            else:
+                if msg_id:  # the answer replaces the status line
+                    tg(client, "deleteMessage", chat_id=chat, message_id=msg_id)
+                return out
+            line = PROGRESS[min(i, len(PROGRESS) - 1)]
+            if msg_id is None:
+                msg_id = tg(client, "sendMessage", chat_id=chat, text=line).get("result", {}).get("message_id")
+            elif i < len(PROGRESS):
+                tg(client, "editMessageText", chat_id=chat, message_id=msg_id, text=line)
+            tg(client, "sendChatAction", chat_id=chat, action="typing")
+            i, wait = i + 1, PROGRESS_EVERY_S
 
 
 BOT_COMMANDS = [
