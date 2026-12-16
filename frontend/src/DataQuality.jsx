@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { niceDate } from "./format.js";
 
 // Human-readable titles for the backend's issue IDs
 const TITLES = {
@@ -38,7 +39,7 @@ export default function DataQuality() {
       </div>
       <div className="card span-4">
         <div className="card-note">Date range</div>
-        <div className="big" style={{ fontSize: 28, marginTop: 18 }}>{r.date_range.join(" → ")}</div>
+        <div className="big" style={{ fontSize: 28, marginTop: 18 }}>{r.date_range.map(niceDate).join(" → ")}</div>
       </div>
       <div className="card span-12">
         <div className="card-head"><h2 className="card-title">Issues and how they were handled</h2></div>

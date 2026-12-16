@@ -12,7 +12,7 @@ function Delta({ now, before, goodWhenDown = true, fmt = (x) => x }) {
   if (d === 0) return <span className="delta flat">no change vs prev. day</span>;
   const up = d > 0;
   const cls = up ? (goodWhenDown ? "up-bad" : "up-good") : (goodWhenDown ? "down-good" : "up-bad");
-  return <span className={`delta ${cls}`}>{up ? <Up /> : <Down />}{fmt(Math.abs(d))} vs prev. day</span>;
+  return <span className={`delta ${cls}`}>{up ? <Up /> : <Down />}<span className="sr-only">{up ? "up " : "down "}</span>{fmt(Math.abs(d))} vs prev. day</span>;
 }
 
 function CardHead({ title, note }) {
@@ -163,7 +163,7 @@ function SeverityDots({ day, prev }) {
         </div>
         <div className="vs">
           <div className="muted">vs prev. day</div>
-          <div className="v">{prev ? `${day.flags.length - prev.flags.length >= 0 ? "+" : ""}${day.flags.length - prev.flags.length}` : "—"}</div>
+          <div className="v">{prev ? (({ 1: "+", "-1": "\u2212" })[Math.sign(day.flags.length - prev.flags.length)] ?? "") + Math.abs(day.flags.length - prev.flags.length) : "—"}</div>
         </div>
       </div>
       <div className="card-note" style={{ marginTop: 14 }}>

@@ -29,7 +29,7 @@ export default function Transfers({ data }) {
                 {t.map((x, i) => (
                   <tr key={i}>
                     <td><b style={{ fontWeight: 500 }}>{x.sku_name}</b></td>
-                    <td>{x.from_city}{x.donor_is_overstocked && <span className="chip">overstock</span>}</td>
+                    <td>{x.from_city}{x.donor_is_overstocked && <>{" "}<span className="chip">overstock</span></>}</td>
                     <td>{x.to_city} <span className={`sev ${x.receiver_severity}`} style={{ marginLeft: 6 }}>
                       {STATUS_LABEL[x.receiver_status]}</span></td>
                     <td className="num">{x.quantity.toLocaleString("en-IN")} <span className="muted small">({x.cases} case{x.cases === 1 ? "" : "s"})</span></td>
