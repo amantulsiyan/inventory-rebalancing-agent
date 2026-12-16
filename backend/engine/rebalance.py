@@ -86,9 +86,11 @@ def recommend(pairs: pd.DataFrame, transfers: pd.DataFrame) -> list[dict[str, An
                 "receiver_days_to_stockout": None if pd.isna(r.days_to_stockout) else int(r.days_to_stockout),
                 "donor_is_overstocked": s["overstock"],
                 "why": (f"{r.city} is {_STATE[r.status]} ({r.severity.lower()}). "
-                        f"{s['city']} has stock above its own reorder level"
+                        f"{s['city']} has stock above its own order-up-to level"
                         f"{' and is overstocked' if s['overstock'] else ''}. "
-                        f"Arrives in {_days(lt)}, vs {_days(r.lead_time_days)} for a new supplier order. "
+                        f"Arrives in {_days(lt)}, "
+                        f"{f'vs {_days(r.lead_time_days)}' if lt != r.lead_time_days else 'the same as'}"
+                        f" for a new supplier order. "
                         f"Costs ₹{cost:.2f}/unit ({cost / r.unit_cost_inr:.0%} of unit cost)."),
             })
     return out

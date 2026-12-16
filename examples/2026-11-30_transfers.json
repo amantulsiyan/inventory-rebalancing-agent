@@ -19,7 +19,7 @@
       "receiver_severity": "CRITICAL",
       "receiver_days_to_stockout": 1,
       "donor_is_overstocked": true,
-      "why": "Mumbai is out of stock (critical). Pune has stock above its own reorder level and is overstocked. Arrives in 1 day, vs 3 days for a new supplier order. Costs ₹3.38/unit (2% of unit cost)."
+      "why": "Mumbai is out of stock (critical). Pune has stock above its own order-up-to level and is overstocked. Arrives in 1 day, vs 3 days for a new supplier order. Costs ₹3.38/unit (2% of unit cost)."
     },
     {
       "sku_id": "S020",
@@ -39,7 +39,7 @@
       "receiver_severity": "CRITICAL",
       "receiver_days_to_stockout": 1,
       "donor_is_overstocked": false,
-      "why": "Pune is out of stock (critical). Mumbai has stock above its own reorder level. Arrives in 1 day, vs 2 days for a new supplier order. Costs ₹3.38/unit (3% of unit cost)."
+      "why": "Pune is out of stock (critical). Mumbai has stock above its own order-up-to level. Arrives in 1 day, vs 2 days for a new supplier order. Costs ₹3.38/unit (3% of unit cost)."
     },
     {
       "sku_id": "S020",
@@ -59,7 +59,7 @@
       "receiver_severity": "CRITICAL",
       "receiver_days_to_stockout": 1,
       "donor_is_overstocked": false,
-      "why": "Pune is out of stock (critical). Bhopal has stock above its own reorder level. Arrives in 2 days, vs 2 days for a new supplier order. Costs ₹11.53/unit (10% of unit cost)."
+      "why": "Pune is out of stock (critical). Bhopal has stock above its own order-up-to level. Arrives in 2 days, the same as for a new supplier order. Costs ₹11.53/unit (10% of unit cost)."
     },
     {
       "sku_id": "S017",
@@ -79,7 +79,7 @@
       "receiver_severity": "HIGH",
       "receiver_days_to_stockout": null,
       "donor_is_overstocked": true,
-      "why": "Nashik is out of stock (high). Pune has stock above its own reorder level and is overstocked. Arrives in 1 day, vs 3 days for a new supplier order. Costs ₹4.07/unit (2% of unit cost)."
+      "why": "Nashik is out of stock (high). Pune has stock above its own order-up-to level and is overstocked. Arrives in 1 day, vs 3 days for a new supplier order. Costs ₹4.07/unit (2% of unit cost)."
     },
     {
       "sku_id": "S009",
@@ -99,7 +99,7 @@
       "receiver_severity": "HIGH",
       "receiver_days_to_stockout": null,
       "donor_is_overstocked": true,
-      "why": "Mumbai is out of stock (high). Pune has stock above its own reorder level and is overstocked. Arrives in 1 day, vs 3 days for a new supplier order. Costs ₹3.38/unit (7% of unit cost)."
+      "why": "Mumbai is out of stock (high). Pune has stock above its own order-up-to level and is overstocked. Arrives in 1 day, vs 3 days for a new supplier order. Costs ₹3.38/unit (7% of unit cost)."
     }
   ],
   "total_cost_inr": 3213,

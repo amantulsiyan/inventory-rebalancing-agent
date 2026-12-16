@@ -31,7 +31,7 @@ MIN_DATE, MAX_DATE = CD.inventory.date.min(), CD.inventory.date.max()
 def _date(d: str) -> pd.Timestamp:
     try:
         ts = pd.Timestamp(d).normalize()
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, AttributeError):  # AttributeError: "" parses to NaT, which has no normalize()
         raise HTTPException(400, "date must be YYYY-MM-DD")
     if not (MIN_DATE <= ts <= MAX_DATE):
         raise HTTPException(400, f"date must be between {MIN_DATE.date()} and {MAX_DATE.date()}")

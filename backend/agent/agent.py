@@ -248,6 +248,12 @@ def summarize(cd, day: dict[str, Any], transfers: list[dict[str, Any]], pairs: p
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
     except Exception as e:  # noqa: BLE001 - any API failure falls back to the template
-        result["error"] = f"{type(e).__name__}: {e}"[:300]
+        err = f"{type(e).__name__}: {e}"[:300]
+        # a failed Regenerate keeps the saved summary for this date rather than dropping to the template
+        if refresh and cache.exists():
+            cached = json.loads(cache.read_text(encoding="utf-8"))
+            if cached.get("fingerprint") == fp:
+                return {**cached, "refresh_error": err}
+        result["error"] = err
         result["summary"] = fallback_summary(day, transfers)
     return result

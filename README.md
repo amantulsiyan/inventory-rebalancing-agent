@@ -45,7 +45,7 @@ Open http://localhost:5173. Vite forwards `/api` requests to port 8000.
 
 **Tests and scripts** (run from `backend/`):
 ```powershell
-python -m pytest -q                    # 30 tests: cleaning, flags, no-future-data check, transfers, API, summary text
+python -m pytest -q                    # 32 tests: cleaning, flags, no-future-data check, transfers, API, summary text and fallback
 python scripts/dq_report.py            # writes output/dq_report.json
 python scripts/backtest.py             # backtests the risk flag at three service levels (~1 min)
 python scripts/export_example.py 2026-11-30 --refresh   # regenerates examples/

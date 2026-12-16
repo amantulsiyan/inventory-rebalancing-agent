@@ -55,3 +55,27 @@ def test_all_pairs_endpoint():
     r = TestClient(app).get("/api/pairs", params={"date": "2026-11-30"}).json()
     assert len(r["pairs"]) == 160
     assert sum(p["status"] == "OK" for p in r["pairs"]) == 150
+
+
+def test_failed_regenerate_keeps_saved_summary(monkeypatch, tmp_path):
+    import json
+    from google import genai
+    import agent.agent as ag
+
+    monkeypatch.setattr(ag, "CACHE_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    fp = c.get("/api/summary", params={"date": "2026-11-28"}).json()["fingerprint"]
+    saved = {"date": "2026-11-28", "source": "gemini", "model": "m", "summary": "saved text", "fingerprint": fp}
+    (tmp_path / "2026-11-28.json").write_text(json.dumps(saved), encoding="utf-8")
+
+    def boom(*a, **k):
+        raise RuntimeError("quota")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(genai, "Client", boom)
+    r = c.get("/api/summary", params={"date": "2026-11-28", "refresh": True}).json()
+    assert r["summary"] == "saved text" and "quota" in r["refresh_error"]
+
+
+def test_empty_date_is_a_400():
+    for path in ("/api/flags", "/api/pairs", "/api/transfers", "/api/summary"):
+        assert c.get(path, params={"date": ""}).status_code == 400

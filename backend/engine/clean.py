@@ -135,7 +135,8 @@ def clean(raw: RawData) -> CleanData:
         m = missing.to_frame(index=False)
         summ = m.groupby(["date", "depot_id"]).size().reset_index(name="skus_missing")
         issues.append(DQIssue("INV_MISSING_DAYS", "daily_inventory.csv",
-                              "Depot-days with no rows at all.", int(len(missing)),
+                              f"Depot-SKU rows missing because {len(summ)} depot-day{'' if len(summ) == 1 else 's'} {'has' if len(summ) == 1 else 'have'} no data at all.",
+                              int(len(missing)),
                               "Not imputed. Demand stats skip these days, and the next opening_stock "
                               "(which includes receipts during the gap) is trusted.",
                               _examples(summ, 10)))
