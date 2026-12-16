@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import { flagRank, num, SEV_RANK, sevLabel, STATUS_LABEL } from "./format.js";
 import PairDetail from "./PairDetail.jsx";
-import { Download } from "./icons.jsx";
+import ExportMenu from "./ExportMenu.jsx";
+import { flagsReport } from "./report.js";
 
 const COLS = [
   ["severity", "Severity"], ["status", "Status"], ["city", "Depot"], ["sku_name", "Product"],
@@ -46,19 +47,14 @@ export default function FlagsTable({ date, flags, evaluated, meta, depot, setDep
     });
   }, [source, f, sort, depot]);
 
-  const [pdfBusy, setPdfBusy] = useState(false);
-  const exportPdf = async () => {
+  const buildReport = () => {
     const parts = [
       f.status && `status: ${STATUS_LABEL[f.status]}`,
       f.severity && `severity: ${sevLabel(f.severity)}`,
       depot && `depot: ${meta.depots.find((d) => d.depot_id === depot)?.city}`,
-      f.q && `search: "${f.q}"`,
+      f.q.trim() && `search: "${f.q.trim()}"`,
     ].filter(Boolean);
-    setPdfBusy(true);
-    try {
-      const { downloadFlagsPdf } = await import("./pdf.js");
-      await downloadFlagsPdf({ date, rows, showAll, filters: parts.length ? `Filtered by ${parts.join(", ")}` : "No filters applied" });
-    } finally { setPdfBusy(false); }
+    return flagsReport({ date, rows, showAll, filters: parts.length ? `Filtered by ${parts.join(", ")}` : "No filters applied" });
   };
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -72,10 +68,7 @@ export default function FlagsTable({ date, flags, evaluated, meta, depot, setDep
           <span className="card-note">
             {rows.length} of {source.length} shown · {showAll ? `${flags.length} flagged` : `${(evaluated ?? meta.depots.length * meta.skus.length) - flags.length} pairs healthy`}
           </span>
-          <button className="btn" onClick={exportPdf} disabled={pdfBusy || rows.length === 0}
-                  title={rows.length ? "Download the table as shown (filters and sort) as a PDF" : "No rows to download"}>
-            <Download />{pdfBusy ? "Preparing…" : "Download PDF"}
-          </button>
+          <ExportMenu build={buildReport} disabled={rows.length === 0} />
         </div>
       </div>
       <div className="filters">

@@ -1,9 +1,9 @@
-// PDF export for the flags table and the AI summary (built in the browser with pdfmake).
+// PDF export for the table reports (layout shared with CSV and Excel, see report.js) and the AI summary (built in the browser with pdfmake).
 // pdfmake is loaded only when someone clicks Download, so it doesn't weigh down the page.
-import { niceReason, STATUS_LABEL, sevLabel } from "./format.js";
+import { asOf, BRAND as APP, cellText, fileName, longDate, stamp } from "./report.js";
 
 const INK = "#111214", MUTED = "#6b6e76", LINE = "#e4e4e7", BRAND = "#f97316";
-const SEV_COLOR = { CRITICAL: "#dc2626", HIGH: "#ea580c", MEDIUM: "#ca8a04", LOW: "#2563eb" };
+const WARN = "#ea580c";
 
 let loaded;
 export async function pdfMake() {
@@ -14,12 +14,6 @@ export async function pdfMake() {
   });
   return loaded;
 }
-
-// The analysis date is a calendar day, so format it in UTC to avoid shifting it a day.
-const longDate = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const stamp = () => new Date().toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const rupees = (v) => `₹${Math.round(v || 0).toLocaleString("en-IN")}`;
-const n = (v) => (v == null ? "-" : typeof v === "number" ? v.toLocaleString("en-IN") : String(v));
 
 function header(title, date, landscape) {
   return {
@@ -45,13 +39,12 @@ function header(title, date, landscape) {
 const footer = (date, generated) => (page, pages) => ({
   margin: [40, 10, 40, 0],
   columns: [
-    { text: `Data as of the end of ${longDate(date)}, using only information known on that day. Generated ${generated}.`, fontSize: 7.5, color: MUTED },
+    { text: `${asOf(date)} Generated ${generated}.`, fontSize: 7.5, color: MUTED },
     { text: `Page ${page} of ${pages}`, alignment: "right", fontSize: 7.5, color: MUTED, width: "auto" },
   ],
 });
 
-const base = (date, title, landscape) => {
-  const generated = stamp();
+const base = (date, title, landscape, generated = stamp()) => {
   return {
     pageSize: "A4",
     pageOrientation: landscape ? "landscape" : "portrait",
@@ -59,65 +52,38 @@ const base = (date, title, landscape) => {
     header: header(title, date, landscape),
     footer: footer(date, generated),
     defaultStyle: { font: "Roboto", fontSize: 9, color: INK, lineHeight: 1.2 },
-    info: { title: `${title} - ${date}`, author: "stockpulse", subject: "Inventory rebalancing" },
+    info: { title: `${title} - ${date}`, author: APP, subject: "Inventory rebalancing" },
   };
 };
 
-function save(m, doc, filename) {
-  return m.createPdf(doc).download(filename);
-}
-
-/* ---------- Flags table ---------- */
-export async function downloadFlagsPdf(args) {
-  return save(await pdfMake(), flagsDoc(args), `inventory-flags_${args.date}.pdf`);
-}
-
-export function flagsDoc({ date, rows, filters, showAll }) {
-  const flagged = rows.filter((r) => r.status !== "OK");
-  const count = (st) => flagged.filter((r) => r.status === st).length;
-  const shortage = flagged.filter((r) => r.status !== "OVERSTOCK").reduce((s, r) => s + r.impact_inr, 0);
-  const excess = flagged.filter((r) => r.status === "OVERSTOCK").reduce((s, r) => s + r.impact_inr, 0);
-
-  const tile = (label, value, color = INK) => ({
-    stack: [{ text: label, fontSize: 8, color: MUTED }, { text: value, fontSize: 15, bold: true, color, margin: [0, 2, 0, 0] }],
+/* ---------- Any table report (see report.js): same layout as the CSV and Excel files ---------- */
+export function reportDoc(rep, generated = stamp()) {
+  const wide = rep.columns.length > 6;
+  const tile = ([label, value, kind, color]) => ({
+    stack: [{ text: label, fontSize: 8, color: MUTED }, { text: cellText(value, kind), fontSize: 15, bold: true, color: color || INK, margin: [0, 2, 0, 0] }],
     margin: [10, 8, 10, 8],
   });
-  const strip = {
-    table: { widths: ["*", "*", "*", "*", "*"], body: [[
-      tile("Stockouts", String(count("STOCKOUT")), SEV_COLOR.CRITICAL),
-      tile("At risk", String(count("STOCKOUT_RISK")), SEV_COLOR.HIGH),
-      tile("Overstock", String(count("OVERSTOCK")), "#db2777"),
-      tile("Shortage exposure", rupees(shortage)),
-      tile("Excess capital", rupees(excess)),
-    ]] },
-    layout: { hLineColor: LINE, vLineColor: LINE, hLineWidth: () => 0.6, vLineWidth: () => 0.6, fillColor: () => "#fafafa" },
-    margin: [0, 0, 0, 12],
-  };
-
-  const head = ["Severity", "Status", "Depot", "Product", "Stock", "Demand/day", "Cover (d)", "In transit", "Days to 0", "₹ impact", "Why"]
-    .map((t, i) => ({ text: t, bold: true, color: MUTED, fontSize: 8, alignment: i >= 4 && i <= 9 ? "right" : "left" }));
-  const body = rows.map((r) => [
-    { text: r.severity ? sevLabel(r.severity) : "-", bold: !!r.severity, color: SEV_COLOR[r.severity] || MUTED },
-    STATUS_LABEL[r.status] || r.status,
-    r.city,
-    r.sku_name,
-    { text: n(r.closing_stock), alignment: "right" },
-    { text: n(r.avg_daily_demand), alignment: "right" },
-    { text: n(r.days_of_cover), alignment: "right" },
-    { text: n(r.in_transit_units), alignment: "right" },
-    { text: r.closing_stock === 0 && r.status !== "OK" ? "Out" : n(r.days_to_stockout), alignment: "right" },
-    { text: rupees(r.impact_inr), alignment: "right" },
-    { text: (r.reasons || []).map(niceReason).join("; ") || "-", fontSize: 7.5, color: MUTED },
-  ].map((c) => (typeof c === "string" ? { text: c } : c)).map((c) => (r.status === "OK" ? { ...c, color: MUTED } : c)));
-
+  const right = (c) => c.kind === "int" || c.kind === "dec" || c.kind === "inr";
+  const head = rep.columns.map((c) => ({ text: c.label, bold: true, color: MUTED, fontSize: 8, alignment: right(c) ? "right" : "left" }));
+  const body = rep.rows.map((r) => rep.columns.map((c, i) => {
+    const cell = { text: cellText(r.cells[i], c.kind), alignment: right(c) ? "right" : "left" };
+    if (c.kind === "small") Object.assign(cell, { fontSize: 7.5, color: MUTED });
+    if (i === 0 && r.accent) Object.assign(cell, { bold: true, color: r.accent });
+    if (r.muted) cell.color = MUTED;
+    return cell;
+  }));
   return {
-    ...base(date, "Inventory flags", true),
+    ...base(rep.date, rep.title, wide, generated),
     content: [
-      { text: showAll ? "All depot-SKU pairs" : "Flagged depot-SKUs", fontSize: 18, bold: true },
-      { text: `${rows.length} row${rows.length === 1 ? "" : "s"} · ${filters}`, color: MUTED, margin: [0, 2, 0, 12] },
-      strip,
-      rows.length ? {
-        table: { headerRows: 1, dontBreakRows: true, widths: [44, 44, 56, 104, 36, 46, 38, 40, 36, 52, "*"], body: [head, ...body] },
+      { text: rep.heading, fontSize: 18, bold: true },
+      { text: rep.scope, color: MUTED, margin: [0, 2, 0, 12] },
+      {
+        table: { widths: rep.tiles.map(() => "*"), body: [rep.tiles.map(tile)] },
+        layout: { hLineColor: LINE, vLineColor: LINE, hLineWidth: () => 0.6, vLineWidth: () => 0.6, fillColor: () => "#fafafa" },
+        margin: [0, 0, 0, 12],
+      },
+      rep.rows.length ? {
+        table: { headerRows: 1, dontBreakRows: true, widths: rep.columns.map((c) => c.width), body: [head, ...body] },
         layout: {
           hLineWidth: (i, node) => (i === 1 ? 0.8 : i === 0 || i === node.table.body.length ? 0 : 0.4),
           vLineWidth: () => 0, hLineColor: (i) => (i === 1 ? "#c4c4c8" : LINE),
@@ -125,8 +91,7 @@ export function flagsDoc({ date, rows, filters, showAll }) {
           fillColor: (i) => (i > 0 && i % 2 === 0 ? "#fafafa" : null),
         },
       } : { text: "No rows match the current filters.", color: MUTED },
-      { text: "Severity: Critical = runs out before a new order can arrive; High = runs out within lead time plus a 2-day buffer; Medium = below safety stock, or overstock beyond the expiry limit; Low = stock above 1.5x the normal order-up-to level. ₹ impact is at unit cost.",
-        fontSize: 7.5, color: MUTED, margin: [0, 10, 0, 0] },
+      { text: rep.note, fontSize: 7.5, color: MUTED, margin: [0, 10, 0, 0] },
     ],
   };
 }
@@ -180,7 +145,7 @@ export function markdownToPdf(md) {
 }
 
 export async function downloadSummaryPdf(args) {
-  return save(await pdfMake(), summaryDoc(args), `ai-summary_${args.date}.pdf`);
+  return (await pdfMake()).createPdf(summaryDoc(args)).download(fileName("ai-summary", args.date, "pdf"));
 }
 
 export function summaryDoc({ date, summary }) {
@@ -204,7 +169,7 @@ export function summaryDoc({ date, summary }) {
           stack: [
             { text: [{ text: "Source: ", bold: true, color: INK }, s.source === "gemini" ? `Google Gemini (${s.model})` : "Template (no LLM)",
               s.tool_calls?.length ? ` · ${s.tool_calls.length} data lookup${s.tool_calls.length > 1 ? "s" : ""} by the agent` : ""] },
-            { text: [{ text: "Check: ", bold: true, color: INK }, { text: check, color: verified || s.source !== "gemini" ? MUTED : SEV_COLOR.HIGH }], margin: [0, 3, 0, 0] },
+            { text: [{ text: "Check: ", bold: true, color: INK }, { text: check, color: verified || s.source !== "gemini" ? MUTED : WARN }], margin: [0, 3, 0, 0] },
             { text: "All figures are computed by the engine; the language model only writes them up.", margin: [0, 3, 0, 0] },
           ],
         }]] },

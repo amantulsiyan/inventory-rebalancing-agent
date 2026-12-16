@@ -73,8 +73,8 @@ button, input, select { font: inherit; color: inherit; }
 .span-8 { grid-column: span 8; } .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; }
 .span-3 { grid-column: span 3; } .span-7 { grid-column: span 7; } .span-12 { grid-column: span 12; }
 .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid rgba(255, 255, 255, .7); padding: 24px 26px; position: relative; min-width: 0; }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.card-title { font-size: 21px; font-weight: 500; letter-spacing: -.02em; margin: 0; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.card-title { font-size: 21px; font-weight: 500; letter-spacing: -.02em; margin: 0; flex: none; }
 .card-note { color: var(--muted); font-size: 13px; }
 .big { font-size: 54px; font-weight: 500; letter-spacing: -.045em; line-height: 1; }
 .big.xl { font-size: 58px; }
@@ -264,3 +264,17 @@ tbody tr.ok-row td { color: var(--muted); }
   .pt-tip .pt-date { flex-basis: 100%; }
 }
 @media (max-width: 560px) { .filters { width: 100%; } .search { flex: 1 1 100%; min-width: 0; } }
+
+/* Download menu (shared by every table) */
+.export { position: relative; }
+.export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 230px; padding: 6px;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 36px -12px rgba(17, 18, 20, .25); }
+.export-menu button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px;
+  background: none; font: inherit; text-align: left; cursor: pointer; }
+.export-menu button:hover, .export-menu button:focus-visible { background: #f4f4f5; outline: none; }
+.export-menu .fmt { width: 38px; padding: 4px 0; border-radius: 6px; background: #111214; color: #fff; font-size: 10px;
+  font-weight: 600; letter-spacing: .06em; text-transform: uppercase; text-align: center; }
+.export-menu b { display: block; font-weight: 500; font-size: 13.5px; }
+.export-menu small { display: block; color: var(--muted); font-size: 12px; }
+@media (max-width: 560px) { .export-menu { right: auto; left: 0; } }
+@media (max-width: 560px) { .card-title { flex: 0 1 auto; } }

@@ -1,6 +1,8 @@
+import ExportMenu from "./ExportMenu.jsx";
 import { inr, inrShort, STATUS_LABEL } from "./format.js";
+import { transfersReport } from "./report.js";
 
-export default function Transfers({ data }) {
+export default function Transfers({ date, data }) {
   if (!data) return <div className="card"><div className="skeleton" /><div className="skeleton" style={{ width: "60%" }} /></div>;
   const t = data.transfers;
   const units = t.reduce((s, x) => s + x.quantity, 0);
@@ -16,7 +18,10 @@ export default function Transfers({ data }) {
       <div className="card span-12">
         <div className="card-head">
           <h2 className="card-title">Transfer plan</h2>
-          <span className="card-note">Whole cases only · donors keep stock above their own order-up-to level · cost ≤ 25% of unit cost</span>
+          <div className="head-actions">
+            <span className="card-note">Whole cases only · donors keep stock above their own order-up-to level · cost ≤ 25% of unit cost</span>
+            <ExportMenu build={() => transfersReport({ date, data })} disabled={!t.length} />
+          </div>
         </div>
         {!t.length ? <p className="muted">No transfers recommended for this date.</p> : (
           <div className="table-wrap">

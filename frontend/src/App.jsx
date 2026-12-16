@@ -103,7 +103,7 @@ export default function App() {
 
       {tab === "Overview" && !error && <Overview date={date} day={day} prev={prev} transfers={transfers} meta={meta} />}
       {tab === "Transfers" && !error && <Transfers date={date} data={transfers} />}
-      {tab === "Data quality" && <DataQuality />}
+      {tab === "Data quality" && <DataQuality date={date} />}
     </div>
   );
 }
