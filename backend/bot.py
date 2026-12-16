@@ -1,12 +1,16 @@
 """Telegram bot for the inventory rebalancing agent.
 
-Uses the same engine and Gemini agent as the API (it imports main.py), over Telegram long polling,
-so it needs no public URL.
+Uses the same engine and Gemini agent as the API (it imports main.py). Two ways to run it:
 
-Run:  python bot.py   (from the backend/ folder; needs TELEGRAM_BOT_TOKEN in backend/.env)
+- Locally, by long polling (no public URL needed):  python bot.py   (from backend/)
+- Deployed, by webhook: the API serves POST /api/telegram/webhook and registers it with Telegram
+  on startup when it knows its public URL (see main.py and render.yaml).
+
+Both need TELEGRAM_BOT_TOKEN; the webhook also needs TELEGRAM_WEBHOOK_SECRET.
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import logging
 import os
@@ -25,6 +29,13 @@ import main  # noqa: E402  (loads and cleans the data once)
 from agent.agent import summarize  # noqa: E402
 
 log = logging.getLogger("bot")
+if not log.handlers:  # under uvicorn nothing else would print our INFO lines (e.g. "webhook set")
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s bot: %(message)s"))
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
+    log.propagate = False
+logging.getLogger("httpx").setLevel(logging.WARNING)  # its INFO request log would print the token (it is in the URL)
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 API = f"https://api.telegram.org/bot{TOKEN}"
 MAX_LEN = 4000  # Telegram's limit is 4096 characters
@@ -34,7 +45,7 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SEV_ICON = {"CRITICAL": "🔴", "HIGH": "🟠", "MEDIUM": "🟡", "LOW": "🔵"}
 STATUS_LABEL = {"STOCKOUT": "Stockout", "STOCKOUT_RISK": "Stockout risk", "OVERSTOCK": "Overstock"}
 
-HELP = f"""<b>StockPulse — inventory rebalancing bot</b>
+HELP = f"""<b>Inventory Rebalancing Agent</b>
 
 Data covers <b>{EARLIEST}</b> to <b>{LATEST}</b>. Leave out the date to use {LATEST}.
 
@@ -296,8 +307,11 @@ def handle_text(text: str) -> str:
 # ---------- Telegram plumbing ----------
 
 def tg(client: httpx.Client, method: str, **params) -> dict:
-    r = client.post(f"{API}/{method}", json=params, timeout=40)
-    data = r.json()
+    try:
+        data = client.post(f"{API}/{method}", json=params, timeout=40).json()
+    except (httpx.HTTPError, ValueError) as e:  # network error or a non-JSON (e.g. 502) reply
+        log.warning("%s failed: %s", method, type(e).__name__)
+        return {"ok": False}
     if not data.get("ok"):
         log.warning("%s failed: %s", method, data.get("description"))
     return data
@@ -313,7 +327,8 @@ def reply(client: httpx.Client, chat_id: int, text: str, menu: bool = False) -> 
             tg(client, "sendMessage", chat_id=chat_id, text=re.sub(r"<[^>]+>", "", html.unescape(p)), **extra)
 
 
-def process(client: httpx.Client, upd: dict) -> None:
+def handle_update(client: httpx.Client, upd: dict) -> None:
+    """Answer one Telegram update. Used by both the polling loop and the webhook route."""
     try:
         _process(client, upd)
     except Exception:  # a worker thread's error would otherwise vanish silently
@@ -335,6 +350,44 @@ def _process(client: httpx.Client, upd: dict) -> None:
     reply(client, chat, handle_text(text), menu=name in ("start", "help"))
 
 
+BOT_COMMANDS = [
+    {"command": "summary", "description": "AI summary for a date"},
+    {"command": "flags", "description": "Flagged pairs, with optional filters"},
+    {"command": "transfers", "description": "Recommended transfers"},
+    {"command": "pair", "description": "One depot-SKU: /pair D01 S004"},
+    {"command": "depots", "description": "Depot list"},
+    {"command": "skus", "description": "SKU list"},
+    {"command": "help", "description": "How to use the bot"}]
+
+_http: httpx.Client | None = None
+
+
+def http() -> httpx.Client:
+    """One shared client for the webhook route (httpx.Client is thread-safe)."""
+    global _http
+    if _http is None:
+        _http = httpx.Client()
+    return _http
+
+
+def webhook_token(secret: str) -> str:
+    """Telegram only accepts A-Z, a-z, 0-9, _ and - in secret_token, so send a hash of the configured
+    secret. Any secret (Render generates base64 ones) then works, and the raw secret never leaves the server."""
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+def register_webhook(base_url: str, secret: str) -> bool:
+    """Point Telegram at <base_url>/api/telegram/webhook. Called by the API on startup."""
+    url = base_url.rstrip("/") + "/api/telegram/webhook"
+    c = http()
+    res = tg(c, "setWebhook", url=url, secret_token=webhook_token(secret),
+             allowed_updates=["message", "callback_query"], drop_pending_updates=False)
+    tg(c, "setMyCommands", commands=BOT_COMMANDS)
+    if res.get("ok"):
+        log.info("telegram webhook set to %s", url)
+    return bool(res.get("ok"))
+
+
 def run() -> None:
     if not TOKEN:
         raise SystemExit("TELEGRAM_BOT_TOKEN is not set in backend/.env")
@@ -345,15 +398,10 @@ def run() -> None:
         me = tg(client, "getMe")
         if not me.get("ok"):
             raise SystemExit("Telegram rejected the token: " + str(me.get("description")))
-        tg(client, "deleteWebhook")  # polling and a webhook can't both be active
-        tg(client, "setMyCommands", commands=[
-            {"command": "summary", "description": "AI summary for a date"},
-            {"command": "flags", "description": "Flagged pairs, with optional filters"},
-            {"command": "transfers", "description": "Recommended transfers"},
-            {"command": "pair", "description": "One depot-SKU: /pair D01 S004"},
-            {"command": "depots", "description": "Depot list"},
-            {"command": "skus", "description": "SKU list"},
-            {"command": "help", "description": "How to use the bot"}])
+        # Polling and a webhook can't both be active. This takes the bot off a deployed webhook:
+        # after a local run, redeploy (or restart) the API to point Telegram back at it.
+        tg(client, "deleteWebhook")
+        tg(client, "setMyCommands", commands=BOT_COMMANDS)
         log.info("bot @%s is live (data %s to %s)", me["result"]["username"], EARLIEST, LATEST)
         offset = 0
         while True:
@@ -363,9 +411,13 @@ def run() -> None:
                 log.warning("polling error (%s); retrying", type(e).__name__)
                 time.sleep(3)
                 continue
+            if not res.get("ok"):  # e.g. 409: a webhook was set elsewhere. Don't hammer the API.
+                log.warning("getUpdates refused: %s; retrying in 10s", res.get("description"))
+                time.sleep(10)
+                continue
             for upd in res.get("result", []):
                 offset = upd["update_id"] + 1
-                pool.submit(process, client, upd)
+                pool.submit(handle_update, client, upd)
 
 
 if __name__ == "__main__":

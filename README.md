@@ -48,11 +48,11 @@ The same engine and AI summary are available in Telegram.
 - **Username:** [@inventory_rebalancing_agent_bot](https://t.me/inventory_rebalancing_agent_bot)
 
 Open the link (or search for the username in Telegram) and send `/start`.
-Set `TELEGRAM_BOT_TOKEN` in `backend/.env` (create a bot with @BotFather), then from `backend/`:
-```powershell
-python bot.py
-```
-It uses long polling, so it needs no public URL, and it only answers while this process runs. Commands (the date is optional and defaults to the last day in the data, 30 Nov 2026):
+The bot runs in one of two ways:
+- **Deployed (webhook):** the API answers Telegram at `POST /api/telegram/webhook` and registers that address with Telegram every time it starts. Every request must carry the secret derived from `TELEGRAM_WEBHOOK_SECRET`; anything else gets 403. See [Deploying to Render](#deploying-to-render).
+- **Locally (polling):** set `TELEGRAM_BOT_TOKEN` in `backend/.env` (create a bot with @BotFather), then from `backend/` run `python bot.py`. It needs no public URL and answers only while it runs. Starting it removes the deployed webhook, so restart the Render API afterwards to switch the bot back.
+
+ Commands (the date is optional and defaults to the last day in the data, 30 Nov 2026):
 
 | Command | Reply |
 |---|---|
@@ -64,11 +64,21 @@ It uses long polling, so it needs no public URL, and it only answers while this 
 
 Bad input (unknown filter, date outside the data, missing arguments) gets a short explanation instead of an error.
 
+### Deploying to Render
+[`render.yaml`](render.yaml) is a Render Blueprint that creates two free services: `inventory-agent-api` (FastAPI and the Telegram webhook) and `inventory-agent-app` (the React app, served as a static site).
+
+1. Push the repo to GitHub.
+2. In Render: **New > Blueprint**, pick the repo, and enter `GEMINI_API_KEY` and `TELEGRAM_BOT_TOKEN` when asked. `TELEGRAM_WEBHOOK_SECRET` is generated for you.
+3. When both services are live, check that the API's address in its dashboard is `https://inventory-agent-api.onrender.com`. If Render gave it a different one, set `VITE_API_BASE` on `inventory-agent-app` to that address and redeploy the app.
+4. Stop any local `python bot.py`. When the API starts it points Telegram at itself, and its log shows `telegram webhook set to …`.
+
+On the free plan the API sleeps after about 15 minutes without requests. The first app load or bot message after that takes about a minute while it wakes up; Telegram resends the message, so it still gets answered.
+
 **Without a Gemini key** the app still works. The summary panel shows a template summary built by the engine and says the LLM was not available.
 
 **Tests and scripts** (run from `backend/`):
 ```powershell
-python -m pytest -q                    # 67 tests: cleaning, flags, no-future-data check, transfers, API, summary text and fallback, Telegram bot
+python -m pytest -q                    # 79 tests: cleaning, flags, no-future-data check, transfers, API, summary text and fallback, Telegram bot and webhook
 python scripts/dq_report.py            # writes output/dq_report.json
 python scripts/backtest.py             # backtests the risk flag at three service levels (~1 min)
 python scripts/export_example.py 2026-11-30 --refresh   # regenerates examples/
@@ -84,6 +94,7 @@ python scripts/export_example.py 2026-11-30 --refresh   # regenerates examples/
 | `GET /api/pair?date=…&depot_id=…&sku_id=…` | Metrics and the last 28 days of history for one pair |
 | `GET /api/dq-report` | Data-quality issues found and how each was handled |
 | `GET /api/meta` | Date range, depots, SKUs |
+| `POST /api/telegram/webhook` | Telegram updates (deployed bot). Needs Telegram's secret header; hidden from the API docs |
 
 ---
 
@@ -237,4 +248,5 @@ frontend/src/          React app: Overview (cards, depot chart), FlagsTable + Pa
                        Summary, Transfers, DataQuality, shared styles, icons and formatting
 docs/definitions.md    definitions and the reasoning behind them
 examples/              30 Nov 2026 output
+render.yaml            Render Blueprint (API + Telegram webhook, static web app)
 ```

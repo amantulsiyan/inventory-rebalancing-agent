@@ -1,0 +1,37 @@
+# Render Blueprint: Render dashboard > New > Blueprint > pick this repo.
+# Creates two free services: the API (which also answers the Telegram bot by webhook) and the web app.
+# Secrets are never stored here: Render asks for the "sync: false" values when you create the Blueprint.
+services:
+  - type: web
+    name: inventory-agent-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        generateValue: true   # random; the API registers the webhook with it on every start
+
+  - type: web
+    name: inventory-agent-app
+    runtime: static
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # The API's public address. Render usually gives the service above exactly this one;
+      # if it shows a different address in its dashboard, change this value and redeploy the app.
+      - key: VITE_API_BASE
+        value: https://inventory-agent-api.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

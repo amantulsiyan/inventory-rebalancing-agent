@@ -5,13 +5,18 @@ Docs: http://localhost:8000/docs
 """
 from __future__ import annotations
 
+import hmac
 import json
+import logging
+import os
+import threading
+from contextlib import asynccontextmanager
 
 from functools import lru_cache
 from typing import Literal, Optional
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from agent.agent import summarize
@@ -21,7 +26,13 @@ from engine.load import load_raw
 from engine.rebalance import recommend
 from engine.snapshot import snapshot
 
-app = FastAPI(title="Inventory Rebalancing Agent", version="1.0")
+@asynccontextmanager
+async def _lifespan(_app):
+    _register_telegram_webhook()  # defined at the end of this file
+    yield
+
+
+app = FastAPI(title="Inventory Rebalancing Agent", version="1.0", lifespan=_lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
 
 CD = clean(load_raw())
@@ -123,3 +134,48 @@ def get_pair(date: str, depot_id: str, sku_id: str, days: int = 28):
 def get_dq():
     """Data-quality issues found and how they were handled."""
     return dq_report(CD)
+
+
+# ---------- Telegram bot (webhook mode, for deployment) ----------
+# Locally the bot runs by polling (python bot.py). Deployed, Telegram posts each message here instead,
+# which also wakes a sleeping free-tier server. bot.py is imported lazily: it imports this module.
+
+def _webhook_secret() -> str:
+    return os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip()
+
+
+@app.post("/api/telegram/webhook", include_in_schema=False)
+async def telegram_webhook(request: Request, background: BackgroundTasks,
+                           x_telegram_bot_api_secret_token: str = Header(default="")):
+    secret = _webhook_secret()
+    if not secret or not os.getenv("TELEGRAM_BOT_TOKEN", "").strip():
+        raise HTTPException(404, "Not Found")  # bot not configured on this server
+    import bot
+    if not hmac.compare_digest(x_telegram_bot_api_secret_token, bot.webhook_token(secret)):
+        raise HTTPException(403, "bad secret")  # not from Telegram
+    try:
+        upd = await request.json()
+    except ValueError:
+        raise HTTPException(400, "body must be JSON")
+    if not isinstance(upd, dict):
+        raise HTTPException(400, "body must be a JSON object")
+    # Reply after returning 200, so a slow AI summary never makes Telegram retry the update.
+    background.add_task(bot.handle_update, bot.http(), upd)
+    return {"ok": True}
+
+
+def _register_telegram_webhook():
+    """On Render, RENDER_EXTERNAL_URL is set automatically; PUBLIC_URL overrides it elsewhere."""
+    base = os.getenv("PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL")
+    if not (base and _webhook_secret() and os.getenv("TELEGRAM_BOT_TOKEN", "").strip()):
+        return
+
+    def go():
+        try:
+            import bot
+            bot.register_webhook(base, _webhook_secret())
+        except Exception:
+            logging.getLogger("bot").exception("could not register the Telegram webhook")
+
+    threading.Thread(target=go, daemon=True).start()  # don't hold up startup on a network call
+
