@@ -163,6 +163,11 @@ tbody tr.sel td { background: #e9f0ff; }
 tbody tr:last-child td { border-bottom: 0; }
 .sev { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; padding: 4px 10px 4px 8px; border-radius: 999px; background: #fff; border: 1px solid var(--line); box-shadow: var(--pill-shadow); }
 .sev::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.sev.OK { color: var(--muted); }
+tbody tr.ok-row td { color: var(--muted); }
+.head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); cursor: pointer; margin-left: auto; user-select: none; }
+.toggle input { width: 16px; height: 16px; accent-color: #1b1c1f; cursor: pointer; }
 .sev.CRITICAL { color: var(--crit); } .sev.HIGH { color: var(--high); } .sev.MEDIUM { color: var(--med); } .sev.LOW { color: var(--low); }
 .status { font-size: 12.5px; color: #4a4d53; }
 .chip { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #fdf2f8; color: var(--pink); border: 1px solid #fbcfe8; margin-left: 6px; }

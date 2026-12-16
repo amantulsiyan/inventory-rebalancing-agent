@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { api } from "./api";
-import { Refresh, Sparkle } from "./icons.jsx";
+import { Download, Refresh, Sparkle } from "./icons.jsx";
 
 export default function Summary({ date }) {
   const [s, setS] = useState(null);
@@ -20,13 +20,27 @@ export default function Summary({ date }) {
 
   useEffect(() => { setS(null); load(); }, [load]);
 
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const exportPdf = async () => {
+    setPdfBusy(true);
+    try {
+      const { downloadSummaryPdf } = await import("./pdf.js");
+      await downloadSummaryPdf({ date, summary: s });
+    } finally { setPdfBusy(false); }
+  };
+
   return (
     <div>
       <div className="card-head">
         <span className="ai-chip"><Sparkle />AI summary</span>
-        <button className="btn" onClick={() => load(true)} disabled={loading}>
-          <Refresh />{loading ? "Thinking…" : "Regenerate"}
-        </button>
+        <div className="head-actions">
+          <button className="btn" onClick={exportPdf} disabled={!s || loading || pdfBusy} title="Download this summary as a PDF">
+            <Download />{pdfBusy ? "Preparing…" : "Download PDF"}
+          </button>
+          <button className="btn" onClick={() => load(true)} disabled={loading}>
+            <Refresh />{loading ? "Thinking…" : "Regenerate"}
+          </button>
+        </div>
       </div>
       {error && <div className="error">{error}</div>}
       {loading && !s && (

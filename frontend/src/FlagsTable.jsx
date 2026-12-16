@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
-import { num, SEV_RANK, STATUS_LABEL, STATUS_RANK } from "./format.js";
+import { useEffect, useMemo, useState } from "react";
+import { api } from "./api";
+import { flagRank, num, SEV_RANK, sevLabel, STATUS_LABEL } from "./format.js";
 import PairDetail from "./PairDetail.jsx";
+import { Download } from "./icons.jsx";
 
 const COLS = [
   ["severity", "Severity"], ["status", "Status"], ["city", "Depot"], ["sku_name", "Product"],
@@ -12,15 +14,28 @@ export default function FlagsTable({ date, flags, meta, depot, setDepot }) {
   const [f, setF] = useState({ status: "", severity: "", q: "" });
   const [sort, setSort] = useState({ key: "severity", dir: 1 });
   const [selected, setSelected] = useState(null);
+  const [showAll, setShowAll] = useState(false);
+  const [all, setAll] = useState(null); // every pair for this date, fetched when "Show all pairs" is on
+  const [allErr, setAllErr] = useState(null);
+
+  useEffect(() => { setAll(null); setAllErr(null); }, [date]);
+  useEffect(() => {
+    if (!showAll || all) return;
+    let live = true;
+    api.pairs(date).then((r) => live && setAll(r.pairs)).catch((e) => live && setAllErr(e.message));
+    return () => { live = false; };
+  }, [showAll, all, date]);
+
+  const source = showAll && all ? all : flags;
 
   const rows = useMemo(() => {
     const q = f.q.toLowerCase();
-    const r = flags.filter((x) =>
+    const r = source.filter((x) =>
       (!f.status || x.status === f.status) && (!f.severity || x.severity === f.severity) &&
       (!depot || x.depot_id === depot) &&
       (!q || `${x.sku_name} ${x.sku_id} ${x.category} ${x.city}`.toLowerCase().includes(q)));
     const val = (x) => (sort.key === "severity"
-      ? SEV_RANK[x.severity] * 1e12 + STATUS_RANK[x.status] * 1e10 - x.impact_inr
+      ? flagRank(x)
       : x[sort.key]);
     return [...r].sort((a, b) => {
       const va = val(a), vb = val(b);
@@ -29,7 +44,22 @@ export default function FlagsTable({ date, flags, meta, depot, setDepot }) {
       if (vb == null) return -1;
       return (va > vb ? 1 : va < vb ? -1 : 0) * sort.dir;
     });
-  }, [flags, f, sort, depot]);
+  }, [source, f, sort, depot]);
+
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const exportPdf = async () => {
+    const parts = [
+      f.status && `status: ${STATUS_LABEL[f.status]}`,
+      f.severity && `severity: ${sevLabel(f.severity)}`,
+      depot && `depot: ${meta.depots.find((d) => d.depot_id === depot)?.city}`,
+      f.q && `search: "${f.q}"`,
+    ].filter(Boolean);
+    setPdfBusy(true);
+    try {
+      const { downloadFlagsPdf } = await import("./pdf.js");
+      await downloadFlagsPdf({ date, rows, showAll, filters: parts.length ? `Filtered by ${parts.join(", ")}` : "No filters applied" });
+    } finally { setPdfBusy(false); }
+  };
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const clickSort = (key) => setSort((s) => ({ key, dir: s.key === key ? -s.dir : 1 }));
@@ -37,8 +67,15 @@ export default function FlagsTable({ date, flags, meta, depot, setDepot }) {
   return (
     <>
       <div className="card-head">
-        <h2 className="card-title">Flagged depot-SKUs</h2>
-        <span className="card-note">{rows.length} of {flags.length} shown · {meta.depots.length * meta.skus.length - flags.length} pairs healthy</span>
+        <h2 className="card-title">{showAll ? "All depot-SKUs" : "Flagged depot-SKUs"}</h2>
+        <div className="head-actions">
+          <span className="card-note">
+            {rows.length} of {source.length} shown · {showAll ? `${flags.length} flagged` : `${meta.depots.length * meta.skus.length - flags.length} pairs healthy`}
+          </span>
+          <button className="btn" onClick={exportPdf} disabled={pdfBusy} title="Download the table as shown (filters and sort) as a PDF">
+            <Download />{pdfBusy ? "Preparing…" : "Download PDF"}
+          </button>
+        </div>
       </div>
       <div className="filters">
         <select className="select" value={f.status} onChange={set("status")} aria-label="Status">
@@ -46,6 +83,7 @@ export default function FlagsTable({ date, flags, meta, depot, setDepot }) {
           <option value="STOCKOUT">Stockout</option>
           <option value="STOCKOUT_RISK">At risk</option>
           <option value="OVERSTOCK">Overstock</option>
+          {showAll && <option value="OK">Healthy</option>}
         </select>
         <select className="select" value={f.severity} onChange={set("severity")} aria-label="Severity">
           <option value="">All severities</option>
@@ -61,8 +99,15 @@ export default function FlagsTable({ date, flags, meta, depot, setDepot }) {
           </button>
         )}
         <input className="search" placeholder="Search product, category or city" value={f.q} onChange={set("q")} />
+        <label className="toggle">
+          <input type="checkbox" checked={showAll}
+                 onChange={(e) => { setShowAll(e.target.checked); if (!e.target.checked && f.status === "OK") setF({ ...f, status: "" }); }} />
+          Show all pairs
+        </label>
       </div>
-      {flags.length === 0 ? <p className="muted">No problems flagged on this date.</p> : rows.length === 0 ? (
+      {showAll && !all && !allErr && <p className="muted small">Loading all pairs…</p>}
+      {allErr && <div className="error">{allErr}</div>}
+      {source.length === 0 ? <p className="muted">No problems flagged on this date.</p> : rows.length === 0 ? (
         <p className="muted">No flags match these filters.</p>
       ) : (
         <div className="table-wrap">
@@ -81,9 +126,9 @@ export default function FlagsTable({ date, flags, meta, depot, setDepot }) {
               {rows.map((x) => (
                 <tr key={x.depot_id + x.sku_id} onClick={() => setSelected(x)} tabIndex={0}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(x); } }}
-                    aria-label={`${x.sku_name} at ${x.city}, ${x.severity.toLowerCase()} ${STATUS_LABEL[x.status].toLowerCase()}. Open details`}
-                    className={`clickable ${selected === x ? "sel" : ""}`}>
-                  <td><span className={`sev ${x.severity}`}>{x.severity[0] + x.severity.slice(1).toLowerCase()}</span></td>
+                    aria-label={`${x.sku_name} at ${x.city}, ${x.severity ? `${x.severity.toLowerCase()} ${STATUS_LABEL[x.status].toLowerCase()}` : "healthy"}. Open details`}
+                    className={`clickable ${selected === x ? "sel" : ""} ${x.status === "OK" ? "ok-row" : ""}`}>
+                  <td><span className={`sev ${x.severity || "OK"}`}>{sevLabel(x.severity)}</span></td>
                   <td className="status">{STATUS_LABEL[x.status]}</td>
                   <td>{x.city}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{x.sku_name}</td>

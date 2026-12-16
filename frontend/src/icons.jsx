@@ -23,3 +23,6 @@ export const Down = () => (<svg viewBox="0 0 10 10" fill="currentColor"><path d=
 export const Box = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round"><path d="M4 8l8-4 8 4v8l-8 4-8-4z" /><path d="M4 8l8 4 8-4M12 12v8" /></svg>
 );
+export const Download = () => (
+  <svg viewBox="0 0 24 24" {...s}><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" /></svg>
+);
